@@ -15,6 +15,7 @@ SITE = ROOT / 'site'
 C = {
     'name_ar': 'شِن', 'name_en': 'Shen',
     'base': 'https://adamg00d.github.io/Shen/', 'repo': 'https://github.com/AdamG00D/Shen',
+    'verify': {'google6da38e735cb6412d.html': 'google-site-verification: google6da38e735cb6412d.html'},
     'android': 'Android 8.0+', 'category': 'SecurityApplication',
     'dark': '#1C1B19', 'accent': '#D4A657', 'accentInk': '#8A5E17', 'onAccent': '#1C1B19',
     'bg': '#F3EFE7', 'line': '#E2D9C6', 'bgDark': '#121110', 'cardDark': '#1F1D1A', 'lineDark': '#3A352D',

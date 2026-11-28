@@ -3,7 +3,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.7}
 a{color:inherit}
-.hero{background:var(--dark);color:#fff;padding:0 16px 40px}
+.hero{background:radial-gradient(ellipse 70% 55% at 50% 0%,#D4A65733,transparent 70%),url("img/dots.svg"),var(--dark);color:#fff;padding:0 16px 44px}
+.logo{display:block;margin:6px auto 0;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.12)}
 nav{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:14px 0}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;font-size:20px}
 .brand img{border-radius:10px}
@@ -20,14 +21,20 @@ nav{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-conte
 main{max-width:1040px;margin:0 auto;padding:0 16px}
 section{padding:44px 0 6px}
 h2{font-size:28px;margin:0 0 18px;color:var(--accent-ink);text-align:center}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
 .feat{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
-.feat .ic{font-size:28px}
+.feat .ic{font-size:24px;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:#D4A65722}
 .feat h3{margin:6px 0 4px;font-size:18px}
 .feat p{margin:0;color:var(--muted);font-size:15px}
 .band{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 22px;margin-top:40px}
 .band ul{max-width:760px;margin:0 auto;padding-inline-start:22px}
 .band li{margin-bottom:8px}
+.shots{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory}
+.shots img{flex:0 0 auto;width:210px;height:auto;border-radius:22px;border:1px solid var(--line);scroll-snap-align:center;background:var(--card)}
+.seek{text-align:center}
+.seek p{max-width:720px;margin:0 auto;font-size:17px;color:var(--muted)}
 .faq{max-width:760px;margin:0 auto}
 details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:10px}
 summary{font-weight:700;cursor:pointer;font-size:17px}

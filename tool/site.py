@@ -7,6 +7,7 @@ The download button asks GitHub for the latest release and links the right APK d
 import html
 import json
 import shutil
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,6 +20,18 @@ C = {
     'android': 'Android 8.0+', 'category': 'SecurityApplication',
     'dark': '#1C1B19', 'accent': '#D4A657', 'accentInk': '#8A5E17', 'onAccent': '#1C1B19',
     'bg': '#F3EFE7', 'line': '#E2D9C6', 'bgDark': '#121110', 'cardDark': '#1F1D1A', 'lineDark': '#3A352D',
+    'alt': ['شِن', 'شن', 'Shen PGP', 'شن: إدارة مفاتيح PGP'],
+    # الصيغ اللي الناس بتكتبها في جوجل (بالتشكيل ومن غيره، عربي وإنجليزي) — بتدخل في meta keywords و JSON-LD
+    'keywords': [
+        'شِن', 'شن', 'تطبيق شن', 'شن PGP', 'تشفير PGP', 'PGP للموبايل', 'PGP لأندرويد', 'PGP للاندرويد', 'برنامج PGP',
+        'تطبيق تشفير', 'برنامج تشفير الرسائل', 'تشفير الرسائل', 'تشفير النصوص', 'تشفير الملفات', 'تشفير الملفات للاندرويد',
+        'فك التشفير', 'توقيع رقمي', 'توقيع إلكتروني للملفات', 'التحقق من التوقيع', 'مفاتيح PGP', 'مفتاح عام ومفتاح خاص',
+        'إدارة مفاتيح التشفير', 'GPG للاندرويد', 'كليوباترا للموبايل', 'بديل كليوباترا', 'تشفير بدون إنترنت', 'تشفير بدون انترنت',
+        'Shen', 'Shen app', 'Shen PGP', 'PGP Android', 'OpenPGP Android', 'GPG Android', 'GnuPG Android', 'PGP key manager',
+        'OpenPGP key manager', 'Kleopatra for Android', 'Kleopatra alternative', 'OpenKeychain alternative', 'PGP encryption app',
+        'encrypt files Android', 'encrypt text Android', 'sign and verify files', 'digital signature app', 'offline encryption app',
+        'Arabic PGP app',
+    ],
     'banner': 'docs/images/banner.ar.png', 'banner_en': 'docs/images/banner.en.png', 'icon': 'docs/images/icon.png',
     'ar': {
         'title': 'شِن — إدارة مفاتيح PGP لأندرويد من غير إنترنت (Shen)',
@@ -48,8 +61,11 @@ C = {
             'قفل تلقائي، ومنع تصوير الشاشة، وحافظة بتتمسح لوحدها، وكلمة السر الرئيسية بتتطلب تاني لأي حاجة خطيرة.',
             'محرك OpenPGP هو PGPainless فوق Bouncy Castle، والاختبارات بتتأكد إنه بيتفاهم مع GnuPG في الاتجاهين.',
         ],
+        'seekTitle': 'بتدوّر على PGP للموبايل؟',
+        'seek': 'لو بتدوّر على تطبيق تشفير PGP لأندرويد، أو برنامج تشفّر بيه رسايلك وملفاتك وتوقّعها، أو بديل لكيلوباترا وGnuPG على الموبايل — شِن معمول لكده، ومن غير إنترنت.',
         'faqTitle': 'أسئلة شائعة',
         'faq': [
+            ('فيه تطبيق PGP كويس لأندرويد؟', 'أيوه، شِن: بيعمل مفاتيح OpenPGP ويشفّر ويفك ويوقّع النصوص والملفات، بالعربي والإنجليزي، ومجاني ومفتوح المصدر.'),
             ('شِن محتاج إنترنت؟', 'لأ. التطبيق معندوش صلاحية إنترنت أصلاً، فمستحيل يبعت أي حاجة.'),
             ('ينفع أستخدم مفاتيحي مع GnuPG أو كيلوباترا؟', 'أيوه، شِن بيستخدم OpenPGP القياسي، فالمفاتيح والرسايل والتوقيعات بتتفاهم مع GnuPG.'),
             ('شِن مجاني؟', 'أيوه، مجاني ومفتوح المصدر (GPL-3.0).'),
@@ -86,8 +102,11 @@ C = {
             'Auto-lock, screenshots blocked, a self-clearing clipboard, and the master password asked again for anything dangerous.',
             'The OpenPGP engine is PGPainless on Bouncy Castle; tests check interoperability with GnuPG both ways.',
         ],
+        'seekTitle': 'Looking for PGP on your phone?',
+        'seek': 'If you’re looking for a PGP encryption app for Android, a way to encrypt and sign your messages and files, or a Kleopatra / GnuPG alternative on mobile — that’s what Shen is for, fully offline.',
         'faqTitle': 'FAQ',
         'faq': [
+            ('Is there a good PGP app for Android?', 'Yes — Shen creates OpenPGP keys and encrypts, decrypts, signs and verifies text and files, in Arabic and English, free and open source.'),
             ('Does Shen need the internet?', 'No. The app has no internet permission at all.'),
             ('Can I use my keys with GnuPG or Kleopatra?', 'Yes — Shen uses standard OpenPGP, so keys, messages and signatures work with GnuPG.'),
             ('Is Shen free?', 'Yes — free and open source (GPL-3.0).'),
@@ -108,7 +127,8 @@ def page(lang: str) -> str:
     repo = C['repo']
     ld = {
         '@context': 'https://schema.org', '@type': 'SoftwareApplication',
-        'name': C['name_en'], 'alternateName': C['name_ar'], 'operatingSystem': C['android'],
+        'name': C['name_en'], 'alternateName': C['alt'], 'operatingSystem': C['android'],
+        'keywords': ', '.join(C['keywords']),
         'applicationCategory': C['category'], 'description': t['desc'],
         'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
         'downloadUrl': repo + '/releases/latest', 'license': 'https://www.gnu.org/licenses/gpl-3.0.html',
@@ -118,6 +138,10 @@ def page(lang: str) -> str:
         '@context': 'https://schema.org', '@type': 'FAQPage',
         'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in t['faq']],
     }
+    shots = '\n'.join(
+        f'<img src="{up}img/shots/{n}.webp" alt="{e(t["shotAlt"][n])}" width="270" height="540" loading="lazy">'
+        for n, _ in C.get('shots', []))
+    shots_sec = (f'<section><h2>{e(t["shotsTitle"])}</h2><div class="shots">\n{shots}\n</div></section>\n' if shots else '')
     feats = '\n'.join(f'<div class="feat"><div class="ic">{i}</div><h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, h, p in t['feats'])
     faq = '\n'.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in t['faq'])
     notes = '\n'.join(f'<li>{e(n)}</li>' for n in t['notes'])
@@ -129,6 +153,8 @@ def page(lang: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(t['title'])}</title>
 <meta name="description" content="{e(t['desc'])}">
+<meta name="keywords" content="{e(', '.join(C['keywords']))}">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{url}">
 <link rel="alternate" hreflang="ar" href="{base}">
 <link rel="alternate" hreflang="en" href="{base}en/">
@@ -138,7 +164,12 @@ def page(lang: str) -> str:
 <meta property="og:description" content="{e(t['desc'])}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{base}img/banner{'' if lang == 'ar' or not C.get('banner_en') else '.en'}.png">
+<meta property="og:site_name" content="{e(C['name_ar'] if lang == 'ar' else C['name_en'])}">
+<meta property="og:locale" content="{'ar_EG' if lang == 'ar' else 'en_US'}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(t['title'])}">
+<meta name="twitter:description" content="{e(t['desc'])}">
+<meta name="twitter:image" content="{base}img/banner{'' if lang == 'ar' or not C.get('banner_en') else '.en'}.png">
 <meta name="theme-color" content="{C['dark']}">
 <link rel="icon" href="{up}img/icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -153,6 +184,7 @@ def page(lang: str) -> str:
 <nav><a class="brand" href="{up or './'}"><img src="{up}img/icon.png" alt="" width="36" height="36"><span>{e(C['name_ar'] if lang == 'ar' else C['name_en'])}</span></a>
 <a class="lang" href="{'en/' if lang == 'ar' else '../'}" hreflang="{'en' if lang == 'ar' else 'ar'}">{'English' if lang == 'ar' else 'العربية'}</a></nav>
 <div class="hero-in">
+<img class="logo" src="{up}img/icon.png" alt="{e(C['name_ar'] if lang == 'ar' else C['name_en'])}" width="88" height="88">
 <h1>{t['hero']}</h1>
 <p>{e(t['heroSub'])}</p>
 <div class="cta"><a class="btn" data-dl="main" href="{repo}/releases/latest">⬇ {e(t['download'])}</a>
@@ -166,9 +198,10 @@ def page(lang: str) -> str:
 <section><h2>{e(t['featTitle'])}</h2><div class="grid">
 {feats}
 </div></section>
-<section class="band"><h2>{e(t['notesTitle'])}</h2><ul>
+{shots_sec}<section class="band"><h2>{e(t['notesTitle'])}</h2><ul>
 {notes}
 </ul></section>
+<section class="seek"><h2>{e(t['seekTitle'])}</h2><p>{e(t['seek'])}</p></section>
 <section><h2>{e(t['faqTitle'])}</h2><div class="faq">
 {faq}
 </div></section>
@@ -196,7 +229,8 @@ def css() -> str:
 *{{box-sizing:border-box}}
 body{{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.7}}
 a{{color:inherit}}
-.hero{{background:var(--dark);color:#fff;padding:0 16px 40px}}
+.hero{{background:radial-gradient(ellipse 70% 55% at 50% 0%,{C['accent']}33,transparent 70%),url("img/dots.svg"),var(--dark);color:#fff;padding:0 16px 44px}}
+.logo{{display:block;margin:6px auto 0;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.12)}}
 nav{{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:14px 0}}
 .brand{{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;font-size:20px}}
 .brand img{{border-radius:10px}}
@@ -213,14 +247,20 @@ nav{{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-cont
 main{{max-width:1040px;margin:0 auto;padding:0 16px}}
 section{{padding:44px 0 6px}}
 h2{{font-size:28px;margin:0 0 18px;color:var(--accent-ink);text-align:center}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}}
+.grid{{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}}
+@media (max-width:900px){{.grid{{grid-template-columns:repeat(2,1fr)}}}}
+@media (max-width:520px){{.grid{{grid-template-columns:1fr}}}}
 .feat{{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}}
-.feat .ic{{font-size:28px}}
+.feat .ic{{font-size:24px;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:{C['accent']}22}}
 .feat h3{{margin:6px 0 4px;font-size:18px}}
 .feat p{{margin:0;color:var(--muted);font-size:15px}}
 .band{{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 22px;margin-top:40px}}
 .band ul{{max-width:760px;margin:0 auto;padding-inline-start:22px}}
 .band li{{margin-bottom:8px}}
+.shots{{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory}}
+.shots img{{flex:0 0 auto;width:210px;height:auto;border-radius:22px;border:1px solid var(--line);scroll-snap-align:center;background:var(--card)}}
+.seek{{text-align:center}}
+.seek p{{max-width:720px;margin:0 auto;font-size:17px;color:var(--muted)}}
 .faq{{max-width:760px;margin:0 auto}}
 details{{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:10px}}
 summary{{font-weight:700;cursor:pointer;font-size:17px}}
@@ -239,6 +279,16 @@ def main() -> None:
     if C.get('banner_en'):
         shutil.copy(ROOT / C['banner_en'], SITE / 'img/banner.en.png')
     shutil.copy(ROOT / C['icon'], SITE / 'img/icon.png')
+    (SITE / 'img/dots.svg').write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">'
+        f'<circle cx="11" cy="11" r="1.3" fill="{C["accent"]}" fill-opacity=".22"/></svg>')
+    if C.get('shots'):
+        from PIL import Image  # صور المتجر كبيرة (1080 عرض) → نسخة خفيفة للموقع
+        (SITE / 'img/shots').mkdir()
+        for n, src in C['shots']:
+            im = Image.open(ROOT / src).convert('RGB')
+            im.thumbnail((540, 1080))
+            im.save(SITE / f'img/shots/{n}.webp', 'WEBP', quality=82)
     (SITE / 'style.css').write_text(css().strip() + '\n')
     (SITE / 'index.html').write_text(page('ar'))
     (SITE / 'en/index.html').write_text(page('en'))
@@ -248,7 +298,7 @@ def main() -> None:
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
         + ''.join(
-            f'  <url><loc>{base}{p}</loc><xhtml:link rel="alternate" hreflang="ar" href="{base}"/>'
+            f'  <url><loc>{base}{p}</loc><lastmod>{date.today().isoformat()}</lastmod><xhtml:link rel="alternate" hreflang="ar" href="{base}"/>'
             f'<xhtml:link rel="alternate" hreflang="en" href="{base}en/"/></url>\n' for p in ('', 'en/'))
         + '</urlset>\n')
     (SITE / '.nojekyll').write_text('')

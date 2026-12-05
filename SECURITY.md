@@ -14,7 +14,8 @@ can and, if you like, credit you in the release notes. You may encrypt details t
 | Threat | Protection |
 |---|---|
 | Someone copies the app's files (backup tool, forensic image, malware without root) | Everything is AES-256-GCM encrypted; the master key needs **both** the master password (Argon2id, 64 MiB) **and** a non-exportable Android Keystore key (StrongBox when available, usable only while the device is unlocked) |
-| Guessing the master password on the phone | 4 free attempts, then waits of 30 s doubling up to 15 min |
+| Guessing a password on the phone (master password, a profile's password, a key's passphrase) | 4 free attempts, then waits of 30 s doubling up to 15 min — for every password Shen asks for |
+| A future quantum computer reading messages recorded today | Optional quantum-resistant keys: hybrid ML-KEM-768 + X25519 (RFC 9980) — a message to such a key stays secret unless **both** are broken. A message is only as strong as its weakest recipient, so Shen marks it quantum-resistant only when every recipient, you included, has such a key, and warns otherwise. The vault and backups use only symmetric cryptography (AES-256, Argon2id), which quantum computers don't break |
 | A stolen secret key file (e.g. an exported `.asc` or a backup) | Secret keys stay encrypted with their own passphrase; backups are additionally encrypted with an Argon2 + AES-256-OCB password message |
 | Someone with the unlocked phone in their hands | Auto-lock when leaving the app; the master password is asked again to export a secret key, save the revocation certificate, delete keys / profiles or wipe; key passphrases are asked for every use unless you enable the short in-memory cache |
 | A profile you want kept apart (e.g. work) | Its own data key, optionally its own password; while locked its data isn't even in memory |
@@ -37,8 +38,8 @@ can and, if you like, credit you in the release notes. You may encrypt details t
    wiped explicitly; they disappear when the memory is reused. The Kotlin core wipes the keys it handles.
 4. **Weak master password + weak device.** On phones whose Keystore is not hardware-backed (rare today), someone with a
    full copy of the phone's storage could try to guess the master password offline. Argon2id makes that slow, not
-   impossible: choose a long password. The attempt counter is stored in the app's files, so it slows down guessing
-   in the app, not an attacker who already has root.
+   impossible: choose a long password. The attempt counters are stored in the app's files (a key passphrase's counter
+   only in memory), so they slow down guessing in the app, not an attacker who already has root.
 5. **Fingerprint unlock** is convenient but weaker against coercion or a sleeping owner. It stays bound to this
    phone's fingerprints: enrolling a new fingerprint turns it off.
 6. **Trust is simple.** "Verified" means *you* checked the fingerprint. Certifications made by other people are kept in
@@ -54,3 +55,9 @@ can and, if you like, credit you in the release notes. You may encrypt details t
     profile's own password doesn't cover them.
 12. **No external audit of Shen yet.** PGPainless was audited by Cure53 (2021) and Bouncy Castle is widely reviewed,
     but Shen's own code hasn't been audited. The code is open so anyone can review it.
+13. **Quantum computers.** Ordinary keys (Ed25519 / X25519 / RSA) would not resist a large quantum computer, and
+    signatures — on quantum-resistant keys too, which still sign with Ed25519 — could be forged once one exists
+    (ML-DSA signatures will come when PGPainless supports them). gpg and Kleopatra can't encrypt to quantum-resistant
+    keys yet (GnuPG uses a different format); on a computer use Sequoia (`sq`). The post-quantum code in Bouncy Castle
+    is new and less reviewed than the rest — the hybrid design is there so that a flaw in ML-KEM alone still leaves
+    X25519.

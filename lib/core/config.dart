@@ -3,7 +3,7 @@ class AppConfig {
   AppConfig._();
 
   /// لازم يتغيّر مع `version` في pubspec.yaml.
-  static const appVersion = '1.2.0';
+  static const appVersion = '1.3.0';
 
   static const repoUrl = 'https://github.com/AdamG00D/Shen';
 

@@ -168,6 +168,7 @@ class _GenerateKeyScreenState extends State<GenerateKeyScreen> {
                   child: Column(
                     children: [
                       RadioListTile<String>(value: 'cv25519', title: Text(l.algoCv25519), subtitle: Text(l.algoCv25519Help)),
+                      RadioListTile<String>(value: 'pq', title: Text(l.algoPq), subtitle: Text(l.algoPqHelp)),
                       RadioListTile<String>(value: 'rsa4096', title: Text(l.algoRsa), subtitle: Text(l.algoRsaHelp)),
                       RadioListTile<String>(value: 'v6', title: Text(l.algoV6), subtitle: Text(l.algoV6Help)),
                     ],

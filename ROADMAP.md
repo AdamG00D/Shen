@@ -8,23 +8,29 @@ Profiles (each with its own keys, contacts and optional password), key generatio
 in one profile or in all of them, verification by QR / fingerprint comparison, certification, text and file
 encryption / decryption / signing / verification, encrypted backups, Arabic + English, no internet permission.
 
+## 1.3 (done)
+
+- **Keys that resist future quantum computers**: a new key type, "Ed25519 + ML-KEM", with hybrid encryption
+  (ML-KEM-768 + X25519, RFC 9980) next to today's keys (Curve25519 stays the default). A message to such a key can only
+  be read if both ML-KEM and X25519 are broken. The vault on the phone and the backups already use only symmetric
+  cryptography (AES-256, Argon2id), which quantum computers don't break.
+- **A message is only as strong as its weakest recipient**: Shen marks a message as quantum-resistant only when every
+  recipient, you included, has a quantum-resistant key, and warns otherwise.
+- **Contacts' quantum-resistant keys** (RFC 9980, v4 and v6): import them and encrypt to them — only to their ML-KEM
+  key, even when the key also has an ordinary one.
+- On a computer these keys work with Sequoia (`sq`); tests check it in both directions.
+- Cryptographic libraries updated (PGPainless 2.0.5, Bouncy Castle 1.87).
+- An attempt limit on every password: the master password (also when asked again), profile passwords and key
+  passphrases.
+
 ## Coming soon
 
-- **Keys that resist future quantum computers**: a new key type with hybrid encryption, ML-KEM + X25519 as specified
-  in RFC 9980, offered next to today's keys (Curve25519 stays the default). A message to such a key can only be read
-  if both ML-KEM and X25519 are broken, so it is never weaker than today's keys. The vault on the phone and the
-  backups already use only symmetric cryptography (AES-256, Argon2id), which quantum computers don't break.
-- **A message is only as strong as its weakest recipient**: if one recipient (or your own key) is an ordinary key, a
-  quantum computer could open the whole message. Shen will mark a message as quantum-resistant only when every
-  recipient, you included, has a quantum-resistant key, and will warn otherwise.
-- **Contacts' quantum-resistant keys** (RFC 9980): import them and encrypt to them.
 - **Quantum-resistant signatures** (ML-DSA): once the OpenPGP library Shen uses supports them. Signatures can only be
-  forged once a quantum computer exists, so they are less urgent than encryption.
-- **Kleopatra / GnuPG**: ordinary keys keep working with them in both directions. GnuPG uses its own quantum-resistant
-  format (LibrePGP Kyber), not RFC 9980, so quantum-resistant messages between Shen and Kleopatra will come only when
-  the two formats meet in the libraries.
-- Updating the cryptographic libraries to their latest versions.
-- Stronger protection against password guessing on every screen that asks for a password.
+  forged once a quantum computer exists, so they are less urgent than encryption. Until then, keys whose signatures
+  are ML-DSA can't be imported.
+- **Kleopatra / GnuPG**: ordinary keys keep working with them in both directions, and they verify the signatures of
+  quantum-resistant keys. GnuPG uses its own quantum-resistant format (LibrePGP Kyber), not RFC 9980, so
+  quantum-resistant messages between Shen and Kleopatra will come only when the two formats meet in the libraries.
 
 ## Not planned
 
@@ -46,23 +52,28 @@ Ideas and votes are welcome in the issues.
 في الكل، التأكد بالـ QR أو بمقارنة البصمة، التوقيع على المفاتيح، تشفير وفك وتوقيع وتحقق للنصوص والملفات، نسخ
 احتياطي متشفّر، عربي وإنجليزي، ومن غير صلاحية إنترنت.
 
+## الإصدار 1.3 (خلص)
+
+- **مفاتيح مقاومة لكمبيوترات الكوانتم**: نوع مفتاح جديد "Ed25519 + ML-KEM" بتشفير هجين (ML-KEM-768 + X25519 حسب
+  RFC 9980) جنب المفاتيح الحالية (Curve25519 فاضل الافتراضي). الرسالة المتشفّرة للمفتاح ده متتفكش غير لو ML-KEM
+  و X25519 الاتنين اتكسروا. الخزنة على الموبايل والنسخ الاحتياطي أصلاً بيستخدموا تشفير متماثل بس (AES-256
+  و Argon2id)، والكوانتم مبيكسرهوش.
+- **الرسالة قوتها على قد أضعف مستلم**: شِن بيعلّم الرسالة إنها مقاومة للكوانتم بس لو كل المستلمين، وإنت معاهم،
+  عندهم مفاتيح مقاومة، وغير كده بينبّهك.
+- **مفاتيح جهات الاتصال المقاومة للكوانتم** (RFC 9980، v4 و v6): استيرادها والتشفير ليها — لمفتاح ML-KEM بتاعهم
+  بس، حتى لو المفتاح فيه مفتاح عادي كمان.
+- على الكمبيوتر المفاتيح دي شغالة مع Sequoia (`sq`)، والتيستات بتتأكد من ده في الاتجاهين.
+- تحديث مكتبات التشفير (PGPainless 2.0.5 و Bouncy Castle 1.87).
+- حد للمحاولات الغلط في كل كلمة سر: الرئيسية (حتى لما بتتطلب تاني)، وكلمة سر البروفايل، وكلمة سر المفتاح.
+
 ## قريباً
 
-- **مفاتيح مقاومة لكمبيوترات الكوانتم**: نوع مفتاح جديد بتشفير هجين ML-KEM + X25519 حسب RFC 9980، كاختيار جنب
-  المفاتيح الحالية (Curve25519 هيفضل الافتراضي). الرسالة المتشفّرة للمفتاح ده متتفكش غير لو ML-KEM و X25519
-  الاتنين اتكسروا، فعمرها ما هتبقى أضعف من المفاتيح الحالية. الخزنة على الموبايل والنسخ الاحتياطي أصلاً بتستخدم
-  تشفير متماثل بس (AES-256 و Argon2id)، والكوانتم مبيكسرهوش.
-- **الرسالة قوتها على قد أضعف مستلم**: لو مستلم واحد (أو مفتاحك إنت) مفتاحه عادي، كمبيوتر الكوانتم يقدر يفتح
-  الرسالة كلها. شِن هيعلّم الرسالة إنها مقاومة للكوانتم بس لو كل المستلمين، وإنت معاهم، عندهم مفاتيح مقاومة،
-  وغير كده هينبّهك.
-- **مفاتيح جهات الاتصال المقاومة للكوانتم** (RFC 9980): استيرادها والتشفير ليها.
 - **توقيعات مقاومة للكوانتم** (ML-DSA): لما مكتبة OpenPGP اللي شِن بيستخدمها تدعمها. التوقيع مينفعش يتزوّر غير
-  بعد ما كمبيوتر الكوانتم يبقى موجود فعلاً، فهو أقل استعجالاً من التشفير.
-- **كيلوباترا و GnuPG**: المفاتيح العادية هتفضل شغالة معاهم في الاتجاهين. GnuPG بيستخدم صيغة لوحده للكوانتم
-  (LibrePGP Kyber) مش RFC 9980، فالرسايل المقاومة للكوانتم بين شِن وكيلوباترا هتيجي لما الصيغتين يتقابلوا في
-  المكتبات.
-- تحديث مكتبات التشفير لآخر نسخها.
-- حماية أقوى من تخمين كلمات السر في كل شاشة بتطلب كلمة سر.
+  بعد ما كمبيوتر الكوانتم يبقى موجود فعلاً، فهو أقل استعجالاً من التشفير. ولحد ساعتها، المفاتيح اللي توقيعها
+  ML-DSA مبتتستوردش.
+- **كيلوباترا و GnuPG**: المفاتيح العادية فاضلة شغالة معاهم في الاتجاهين، وبيتحققوا من توقيعات المفاتيح المقاومة.
+  GnuPG بيستخدم صيغة لوحده للكوانتم (LibrePGP Kyber) مش RFC 9980، فالرسايل المقاومة للكوانتم بين شِن وكيلوباترا
+  هتيجي لما الصيغتين يتقابلوا في المكتبات.
 
 ## مش في الخطة
 

@@ -30,9 +30,10 @@ class Api(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     val pgp = Pgp()
-    val store = Store(vault, strength)
+    val store = Store(vault, strength, now)
     private val backup = Backup(this)
     private val passCache = PassCache(now)
+    private val keyAttempts = Attempts(now)
 
     fun call(method: String, a: Map<String, Any?>): Any? {
         if (method !in OPEN_METHODS && !vault.isUnlocked) throw CoreError(Err.LOCKED)
@@ -43,7 +44,7 @@ class Api(
             "unlock" -> unlock(a.str("password"))
             "lock" -> lock()
             "changeMasterPassword" -> vault.changePassword(a.str("old"), a.str("new")).let { null }
-            "verifyMasterPassword" -> vault.verifyPassword(a.str("password"))
+            "verifyMasterPassword" -> vault.requirePassword(a.str("password")).let { true }
             "wipeAll" -> wipeAll(a.str("password"))
             "setPassCache" -> passCache.setMinutes(a.int("minutes")).let { null }
 
@@ -62,7 +63,7 @@ class Api(
             "generateKey" -> generateKey(a)
             "setDefaultKey" -> setDefaultKey(a.str("profile"), a.str("fp"))
             "needsPassphrase" -> needsPassphrase(a.str("profile"), a.str("fp"))
-            "checkKeyPassphrase" -> pgp.checkPassphrase(myKey(a.str("profile"), a.str("fp")), a.strOrNull("passphrase"))
+            "checkKeyPassphrase" -> checkKeyPassphrase(myKey(a.str("profile"), a.str("fp")), a.strOrNull("passphrase"))
             "changeKeyPassphrase" -> editKey(a) { k, p -> pgp.changePassphrase(k, p, a.strOrNull("new")) }.also { passCache.forget(a.str("fp")) }
             "setKeyExpiry" -> editKey(a) { k, p -> pgp.setExpiry(k, p, a.longOrNull("expires")?.let(::Date)) }
             "addUserId" -> editKey(a) { k, p -> pgp.addUserId(k, p, cleanUserId(a.str("userId"))) }
@@ -145,7 +146,7 @@ class Api(
     }
 
     private fun wipeAll(password: String): Any? {
-        if (!vault.verifyPassword(password)) throw CoreError(Err.WRONG_PASSWORD)
+        vault.requirePassword(password)
         passCache.clear()
         store.close()
         vault.destroy()
@@ -169,7 +170,7 @@ class Api(
     }
 
     private fun deleteProfile(id: String, password: String): Any? {
-        if (!vault.verifyPassword(password)) throw CoreError(Err.WRONG_PASSWORD)
+        vault.requirePassword(password)
         store.deleteProfile(id)
         return null
     }
@@ -180,7 +181,8 @@ class Api(
         val d = store.data(profile)
         return d.keys.mapNotNull { e ->
             val k = runCatching { pgp.parseKey(e.data) }.getOrNull() ?: return@mapNotNull null
-            pgp.summary(k) + mapOf(
+            val summary = runCatching { pgp.summary(k) }.getOrNull() ?: return@mapNotNull null
+            summary + mapOf(
                 "note" to e.note,
                 "added" to e.added,
                 "hasRevocation" to (e.revocation != null),
@@ -199,6 +201,7 @@ class Api(
             "cv25519" -> KeyAlgo.CV25519
             "rsa4096" -> KeyAlgo.RSA4096
             "v6" -> KeyAlgo.V6
+            "pq" -> KeyAlgo.PQ
             else -> throw CoreError(Err.INVALID)
         }
         val expires = a.longOrNull("expires")?.let(::Date)
@@ -237,12 +240,29 @@ class Api(
         val fp = pgp.fingerprint(key)
         if (!pgp.isProtected(key)) return null
         val p = given?.ifEmpty { null } ?: passCache.get(fp) ?: throw CoreError(Err.WRONG_PASSWORD)
-        if (!pgp.checkPassphrase(key, p)) {
+        if (!checkKeyPassphrase(key, p)) {
             passCache.forget(fp)
             throw CoreError(Err.WRONG_PASSWORD)
         }
         passCache.put(fp, p)
         return p
+    }
+
+    /**
+     * كلمة سر مفتاح، بحد للمحاولات الغلط (اللي ماسك الموبايل مفتوح ميقدرش يجرّب كلمات سر كتير).
+     * false = غلط، وبيرمي `WRONG_PASSWORD` بوقت الانتظار لو بدأ، أو `LOCKED_OUT` لو لسه بيستنى.
+     */
+    private fun checkKeyPassphrase(key: OpenPGPKey, passphrase: String?): Boolean {
+        val fp = pgp.fingerprint(key)
+        if (!pgp.isProtected(key)) return true
+        keyAttempts.check(fp)
+        if (pgp.checkPassphrase(key, passphrase)) {
+            keyAttempts.reset(fp)
+            return true
+        }
+        val wait = keyAttempts.failed(fp)
+        if (wait > 0) throw CoreError(Err.WRONG_PASSWORD, wait)
+        return false
     }
 
     private fun editKey(a: Map<String, Any?>, edit: (OpenPGPKey, String?) -> OpenPGPKey): Map<String, Any?> {
@@ -257,7 +277,7 @@ class Api(
     }
 
     private fun deleteKey(profile: String, fp: String, password: String): Any? {
-        if (!vault.verifyPassword(password)) throw CoreError(Err.WRONG_PASSWORD)
+        vault.requirePassword(password)
         val d = store.data(profile)
         if (!d.keys.removeAll { it.fp == fp }) throw CoreError(Err.NOT_FOUND)
         if (d.defaultKey == fp) d.defaultKey = d.keys.firstOrNull()?.fp
@@ -278,12 +298,12 @@ class Api(
 
     /** المفتاح السري (لسه متشفّر بكلمة سره). محتاج كلمة السر الرئيسية. */
     private fun exportSecret(profile: String, fp: String, password: String): String {
-        if (!vault.verifyPassword(password)) throw CoreError(Err.WRONG_PASSWORD)
+        vault.requirePassword(password)
         return pgp.armor(myKey(profile, fp))
     }
 
     private fun revocationCert(profile: String, fp: String, password: String): String {
-        if (!vault.verifyPassword(password)) throw CoreError(Err.WRONG_PASSWORD)
+        vault.requirePassword(password)
         val e = store.data(profile).keys.firstOrNull { it.fp == fp } ?: throw CoreError(Err.NOT_FOUND)
         return e.revocation ?: throw CoreError(Err.NOT_FOUND)
     }
@@ -295,7 +315,8 @@ class Api(
         val shared = store.shared().filter { s -> own.none { it.first.fp == s.fp } }.map { it to "shared" }
         return (own + shared).mapNotNull { (e, scope) ->
             val c = runCatching { pgp.parseCert(e.data) }.getOrNull() ?: return@mapNotNull null
-            pgp.summary(c) + mapOf("scope" to scope, "verified" to e.verified, "note" to e.note, "added" to e.added)
+            val summary = runCatching { pgp.summary(c) }.getOrNull() ?: return@mapNotNull null
+            summary + mapOf("scope" to scope, "verified" to e.verified, "note" to e.note, "added" to e.added)
         }
     }
 
@@ -414,6 +435,8 @@ class Api(
 
     /** 0 = مفيش جديد، 1 = اتضاف، 2 = اتحدّث. */
     internal fun mergeInto(d: ProfileData, fp: String, c: OpenPGPCertificate, scope: String, verified: Boolean = false, note: String = ""): Int {
+        // مفتاح فيه نوع لسه مش مدعوم (زي ML-DSA) مبيتخزنش — حتى لو جاي من نسخة احتياطية
+        if (!pgp.isSupported(c)) return 0
         val mine = d.keys.firstOrNull { it.fp == fp }
         if (c is OpenPGPKey) {
             if (mine != null) {
@@ -447,11 +470,12 @@ class Api(
         return 2
     }
 
+    /** المفاتيح اللي في الملف، من غير اللي نوعها مش مدعوم (لو كلها كده: `UNSUPPORTED`). */
     private fun parseImport(data: ByteArray): List<OpenPGPCertificate> {
         if (data.size > MAX_IMPORT) throw CoreError(Err.TOO_LARGE)
         val certs = pgp.parse(data)
         if (certs.size > MAX_CERTS) throw CoreError(Err.TOO_LARGE)
-        return certs
+        return certs.filter { pgp.isSupported(it) }.ifEmpty { throw CoreError(Err.UNSUPPORTED) }
     }
 
     // ================= التشفير والفك =================
@@ -462,7 +486,7 @@ class Api(
         val list = mutableListOf<OpenPGPCertificate>()
         d.keys.forEach { runCatching { list += pgp.publicPart(pgp.parseKey(it.data)) } }
         (d.contacts + store.shared()).forEach { runCatching { list += pgp.parseCert(it.data) } }
-        return list
+        return list.filter { pgp.isSupported(it) }
     }
 
     private fun recipientCerts(profile: String, fps: List<String>): List<OpenPGPCertificate> = fps.distinct().map { fp ->
@@ -758,6 +782,29 @@ class Api(
         const val MAX_IMPORT = 8 * 1024 * 1024
         const val MAX_CERTS = 2000
         private val EMAIL = Regex("^[^\\s@<>()]+@[^\\s@<>()]+\\.[^\\s@<>()]+$")
+    }
+}
+
+/** عدّاد المحاولات الغلط في الذاكرة (لكلمات سر المفاتيح)، بنفس جدول [Vault.delayFor]. */
+class Attempts(private val now: () -> Long) {
+    private val map = mutableMapOf<String, Pair<Int, Long>>()
+
+    /** بيرمي `LOCKED_OUT` لو لسه لازم يستنى. */
+    fun check(id: String) {
+        val wait = (map[id]?.second ?: 0L) - now()
+        if (wait > 0) throw CoreError(Err.LOCKED_OUT, wait)
+    }
+
+    /** يسجّل محاولة غلط ويرجّع وقت الانتظار (0 = لسه مفيش). */
+    fun failed(id: String): Long {
+        val n = (map[id]?.first ?: 0) + 1
+        val wait = Vault.delayFor(n)
+        map[id] = n to (if (wait > 0) now() + wait else 0L)
+        return wait
+    }
+
+    fun reset(id: String) {
+        map.remove(id)
     }
 }
 

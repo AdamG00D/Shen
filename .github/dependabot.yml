@@ -11,9 +11,8 @@ updates:
       interval: monthly
     open-pull-requests-limit: 5
     ignore:
-      # 1.87 breaks v6 encryption with PGPainless 2.0.4 (PgpTest catches it) — upgrade together with PGPainless.
+      # Bouncy Castle follows PGPainless (a newer BC once broke v6 encryption) — upgrade the two together by hand.
       - dependency-name: org.bouncycastle:*
-        versions: [">= 1.86"]
       # The Android Gradle Plugin, Kotlin plugin and Gradle wrapper follow the Flutter template; bump them with Flutter.
       - dependency-name: com.android.application
       - dependency-name: org.jetbrains.kotlin.android

@@ -33,8 +33,11 @@ which stretched into the cartouche that protected a king's name.
 - **Encrypt / decrypt** text and files of any size, to one or more people or with a password. Decrypted files are only
   ever written where you choose.
 - **Sign / verify**: cleartext signatures or detached `.sig` files, with a plain green / yellow / red result.
-- **Key management**: Ed25519 (default), RSA-4096 or the new v6 format; change expiry or passphrase, add identities,
-  revoke — a **revocation certificate** is created with every key.
+- **Key management**: Ed25519 (default), RSA-4096, the new v6 format or a **quantum-resistant key** (ML-KEM + X25519);
+  change expiry or passphrase, add identities, revoke — a **revocation certificate** is created with every key.
+- **Quantum-resistant**: hybrid ML-KEM-768 + X25519 encryption (RFC 9980) — a message stays secret unless both are
+  broken. Shen tells you whether a message will really be quantum-resistant (it's only as strong as its weakest
+  recipient).
 - **Encrypted backups** (everything or one profile) in an open OpenPGP format you can decrypt without Shen.
 - **Share → Shen** and **Open with** for `.asc` / `.pgp` / `.sig` files.
 - **Arabic and English**, light and dark themes, accent colours.
@@ -47,8 +50,9 @@ which stretched into the cartouche that protected a king's name.
 - Fingerprint unlock is optional and **cryptographically bound**: the fingerprint decrypts the vault key itself.
 - Auto-lock, screenshots blocked, a clipboard that clears itself, Android backups disabled, and the master password is
   asked again for anything dangerous (exporting a secret key, deleting).
+- Every password (master, profile, key) has an attempt limit: 4 free tries, then waits that grow up to 15 minutes.
 - The OpenPGP engine is [PGPainless](https://pgpainless.org) on Bouncy Castle (audited by Cure53); tests check
-  interoperability with GnuPG in both directions.
+  interoperability with GnuPG in both directions, and with Sequoia (`sq`) for quantum-resistant keys.
 
 Details and known limitations: [SECURITY.md](SECURITY.md). Storage layout: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -89,12 +93,27 @@ Export the secret key from the key's page (**Export secret key**) and import the
 > programs ("Bad passphrase"). Run `gpg --passwd <your email>` once after importing (you can keep the same passphrase).
 > Debian, Fedora, Arch and Ubuntu 24.04 are not affected (tested).
 
+## Quantum-resistant keys on a computer
+
+gpg and Kleopatra can't encrypt to or decrypt with these keys yet (GnuPG uses a different post-quantum format, not
+RFC 9980), but they import the public key and verify your signatures as usual. On a computer use
+[Sequoia](https://sequoia-pgp.org) (`sq` with RFC 9980 support, built with OpenSSL 3.5 or newer — tested with Fedora's sq
+1.5.0: `sudo dnf install sequoia-sq`):
+
+```bash
+sq decrypt --recipient-file my-secret-key.asc message.asc          # asks for the key's passphrase
+sq encrypt --for-file friends-key.asc --signer-file my-secret-key.asc file.txt
+sq verify --signer-file friends-key.asc --signature-file file.txt.sig file.txt
+```
+
+When writing to someone on Kleopatra, encrypt with your ordinary key (Ed25519 / X25519).
+
 ## Building
 
 ```bash
 flutter pub get
 flutter analyze && flutter test
-(cd android && ./gradlew :app:testDebugUnitTest)   # crypto core + GnuPG interop
+(cd android && ./gradlew :app:testDebugUnitTest)   # crypto core + GnuPG and sq interop (when installed)
 flutter build apk --release                          # without the signing key it is signed with the debug key
 ```
 

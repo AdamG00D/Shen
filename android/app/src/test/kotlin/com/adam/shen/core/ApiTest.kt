@@ -308,6 +308,108 @@ class ApiTest {
     }
 
     @Test
+    fun quantumResistantKeysThroughTheApi() {
+        val a = api()
+        a.c("setup", "password" to "master password", "profileName" to "P", "color" to 1)
+        val p = a.active()
+        val made = a.c("generateKey", "profile" to p, "name" to "Alice", "passphrase" to "key passphrase", "algo" to "pq") as Map<String, Any?>
+        assertEquals(true, made["pq"])
+        val fp = made["fp"] as String
+        assertEquals(true, (a.c("keys", "profile" to p) as List<Map<String, Any?>>).single()["pq"])
+        val ct = a.c("encryptText", "profile" to p, "text" to "سر", "self" to true) as String
+        val dec = a.c("decryptText", "profile" to p, "data" to ct, "keyFp" to fp, "passphrase" to "key passphrase") as Map<*, *>
+        assertEquals("سر", dec["text"])
+
+        // جهة اتصال: المفتاح العام بيوصل مقاوم برضه
+        val other = api(File(tmp.root, "o"), SoftwareKeyWrapper())
+        other.c("setup", "password" to "other master", "profileName" to "x", "color" to 0)
+        val op = other.active()
+        other.c("importKeys", "profile" to op, "data" to a.c("exportPublic", "profile" to p, "fps" to listOf(fp)), "scope" to "profile")
+        assertEquals(true, (other.c("contacts", "profile" to op) as List<Map<String, Any?>>).single()["pq"])
+        val toAlice = other.c("encryptText", "profile" to op, "text" to "hi Alice", "recipients" to listOf(fp)) as String
+        assertEquals("hi Alice", (a.c("decryptText", "profile" to p, "data" to toAlice, "keyFp" to fp, "passphrase" to "key passphrase") as Map<*, *>)["text"])
+
+        // النسخة الاحتياطية
+        val file = File(tmp.root, "pq.shen")
+        a.c("exportBackup", "password" to "backup password", "out" to file.path)
+        val b = api(File(tmp.root, "new"), SoftwareKeyWrapper())
+        b.c("setup", "password" to "new master pw", "profileName" to "P", "color" to 1)
+        b.c("importBackup", "in" to file.path, "password" to "backup password")
+        val restored = (b.c("keys", "profile" to b.active()) as List<Map<String, Any?>>).single()
+        assertEquals(fp, restored["fp"])
+        assertEquals(true, restored["pq"])
+    }
+
+    @Test
+    fun unsupportedKeyTypesAreSkippedOnImport() {
+        val a = api()
+        a.c("setup", "password" to "master password", "profileName" to "P", "color" to 1)
+        val p = a.active()
+        val pgp = Pgp()
+        // توقيع ML-DSA: لسه مش مدعوم في PGPainless
+        val full = org.bouncycastle.openpgp.api.OpenPGPKeyGenerator(pgp.api.implementation, true, java.util.Date())
+            .mlDsa65Ed25519MlKem768X25519Key("Eve <eve@example.org>").build()
+        val fullArmor = pgp.armor(pgp.publicPart(full))
+        expectErr(Err.UNSUPPORTED) { a.c("previewImport", "profile" to p, "data" to fullArmor) }
+        expectErr(Err.UNSUPPORTED) { a.c("importKeys", "profile" to p, "data" to fullArmor, "scope" to "profile") }
+        val carol = pgp.generate("Carol <carol@example.org>", null, KeyAlgo.CV25519, null)
+        val both = fullArmor + "\n" + pgp.armor(pgp.publicPart(carol))
+        assertEquals(1, (a.c("previewImport", "profile" to p, "data" to both) as List<*>).size)
+        assertEquals(1, (a.c("importKeys", "profile" to p, "data" to both, "scope" to "profile") as Map<*, *>)["added"])
+        assertEquals(listOf(pgp.fingerprint(carol)), (a.c("contacts", "profile" to p) as List<Map<String, Any?>>).map { it["fp"] })
+    }
+
+    @Test
+    fun passwordGuessingIsSlowedDownEverywhere() {
+        val a = api()
+        a.c("setup", "password" to "master password", "profileName" to "P", "color" to 1)
+        val p = a.active()
+        val k = a.newKey(p, "Alice")
+
+        // كلمة السر الرئيسية في الحاجات الخطيرة: نفس عدّاد الفتح
+        repeat(4) { expectErr(Err.WRONG_PASSWORD) { a.c("verifyMasterPassword", "password" to "nope nope") } }
+        val e = try {
+            a.c("exportSecret", "profile" to p, "fp" to k, "password" to "nope nope")
+            null
+        } catch (e: CoreError) {
+            e
+        }
+        assertEquals(Err.WRONG_PASSWORD, e?.code)
+        assertEquals(30_000L, e?.waitMs)
+        expectErr(Err.LOCKED_OUT) { a.c("verifyMasterPassword", "password" to "master password") }
+        expectErr(Err.LOCKED_OUT) { a.c("changeMasterPassword", "old" to "master password", "new" to "another master") }
+        a.c("lock")
+        expectErr(Err.LOCKED_OUT) { a.c("unlock", "password" to "master password") }
+        clock += 30_001
+        a.c("unlock", "password" to "master password")
+        assertEquals(true, a.c("verifyMasterPassword", "password" to "master password"))
+
+        // كلمة سر المفتاح
+        repeat(4) { assertEquals(false, a.c("checkKeyPassphrase", "profile" to p, "fp" to k, "passphrase" to "wrong $it")) }
+        expectErr(Err.WRONG_PASSWORD) { a.c("signText", "profile" to p, "text" to "x", "keyFp" to k, "passphrase" to "wrong 5") }
+        expectErr(Err.LOCKED_OUT) { a.c("signText", "profile" to p, "text" to "x", "keyFp" to k, "passphrase" to "key passphrase") }
+        clock += 30_001
+        assertEquals(true, a.c("checkKeyPassphrase", "profile" to p, "fp" to k, "passphrase" to "key passphrase"))
+        assertEquals(false, a.c("checkKeyPassphrase", "profile" to p, "fp" to k, "passphrase" to "wrong again"))
+
+        // كلمة سر البروفايل — والعدّاد بيفضل بعد قفل التطبيق وفتحه
+        val work = a.c("createProfile", "name" to "Work", "color" to 2, "password" to "work secret") as String
+        a.c("lock")
+        a.c("unlock", "password" to "master password")
+        repeat(4) { expectErr(Err.WRONG_PASSWORD) { a.c("unlockProfile", "id" to work, "password" to "guess $it") } }
+        a.c("lock")
+        a.c("unlock", "password" to "master password")
+        expectErr(Err.WRONG_PASSWORD) { a.c("unlockProfile", "id" to work, "password" to "guess 5") }
+        expectErr(Err.LOCKED_OUT) { a.c("unlockProfile", "id" to work, "password" to "work secret") }
+        clock += 30_001
+        a.c("unlockProfile", "id" to work, "password" to "work secret")
+        a.c("lockProfile", "id" to work)
+        // بعد النجاح العداد رجع صفر
+        repeat(4) { expectErr(Err.WRONG_PASSWORD) { a.c("unlockProfile", "id" to work, "password" to "guess $it") } }
+        a.c("unlockProfile", "id" to work, "password" to "work secret")
+    }
+
+    @Test
     fun hostileInputDoesNotCrash() {
         val a = api()
         a.c("setup", "password" to "master password", "profileName" to "P", "color" to 1)

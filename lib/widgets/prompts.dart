@@ -150,7 +150,14 @@ Future<String?> keyPassphrase(BuildContext context, KeyInfo key) async {
     title: l.keyPassphraseTitle,
     message: l.keyPassphraseFor(key.primaryUid ?? key.keyId),
     label: l.keyPassphrase,
-    check: (v) async => await Core.checkKeyPassphrase(profile, key.fp, v) ? null : l.errWrongPassword,
+    check: (v) async {
+      // بعد محاولات غلط كتير الـ core بيرمي خطأ فيه وقت الانتظار
+      try {
+        return await Core.checkKeyPassphrase(profile, key.fp, v) ? null : l.errWrongPassword;
+      } catch (e) {
+        return errorText(l, e);
+      }
+    },
   );
   if (p == null) throw const Cancelled();
   return p;
@@ -164,7 +171,13 @@ Future<String> masterPassword(BuildContext context, String reason) async {
     title: l.masterPasswordTitle,
     message: reason,
     label: l.masterPassword,
-    check: (v) async => await Core.verifyMasterPassword(v) ? null : l.errWrongPassword,
+    check: (v) async {
+      try {
+        return await Core.verifyMasterPassword(v) ? null : l.errWrongPassword;
+      } catch (e) {
+        return errorText(l, e);
+      }
+    },
   );
   if (p == null) throw const Cancelled();
   return p;

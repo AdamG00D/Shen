@@ -68,6 +68,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errInvalid => 'في بيانات ناقصة أو غلط.';
 
   @override
+  String get errUnsupported =>
+      'نوع المفتاح ده لسه مش مدعوم في شِن (زي توقيعات ML-DSA).';
+
+  @override
   String get errEncryptedNotSigned => 'دي رسالة متشفّرة — استخدم «فك / تحقق».';
 
   @override
@@ -512,6 +516,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get algoV6Help => 'أحدث صيغة. gpg وكيلوباترا لسه مبيدعموهاش.';
 
   @override
+  String get algoPq => 'Ed25519 + ML-KEM (مقاوم للكوانتم)';
+
+  @override
+  String get algoPqHelp =>
+      'بيحمي رسايلك من كمبيوترات الكوانتم. gpg وكيلوباترا لسه مبيعرفوش يشفّروله، بس بيتفك على الكمبيوتر ببرنامج sq.';
+
+  @override
+  String get quantumResistant => 'مقاوم للكوانتم';
+
+  @override
   String get createKey => 'إنشاء المفتاح';
 
   @override
@@ -930,6 +944,18 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get unverifiedRecipientWarning =>
       'في مستلم لسه متأكدتش من مفتاحه — لو المفتاح مش بتاعه فعلاً حد تاني هيقدر يقرا الرسالة.';
+
+  @override
+  String get pqMessageAll =>
+      'الرسالة دي مقاومة للكوانتم: كل المستلمين مفاتيحهم مقاومة.';
+
+  @override
+  String pqMessageWeak(String names) {
+    return 'الرسالة دي مش هتبقى مقاومة للكوانتم — قوتها على قد أضعف مستلم، والمفاتيح دي عادية: $names';
+  }
+
+  @override
+  String get pqYourKey => 'مفتاحك';
 
   @override
   String get encryptToSelf => 'شفّر لنفسي كمان';

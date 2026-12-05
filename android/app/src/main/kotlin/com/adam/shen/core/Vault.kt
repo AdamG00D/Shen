@@ -69,18 +69,10 @@ class Vault(
 
     fun unlock(password: String) {
         val h = loadHeader()
-        val wait = h.optLong("until", 0) - now()
-        if (wait > 0) throw CoreError(Err.LOCKED_OUT, wait)
-        val key = openWithPassword(h, password)
-        if (key == null) {
-            registerFailure(h)
-            throw CoreError(Err.WRONG_PASSWORD, waitAfterFailure(h))
-        }
+        checkLockout(h)
+        val key = openWithPassword(h, password) ?: failed(h)
         verifyCheck(h, key)
-        if (h.optInt("fail", 0) != 0) {
-            h.put("fail", 0).put("until", 0)
-            saveHeader(h)
-        }
+        clearFailures(h)
         mk?.let(Bytes::wipe)
         mk = key
     }
@@ -99,19 +91,26 @@ class Vault(
         mk = null
     }
 
-    fun verifyPassword(password: String): Boolean {
+    /**
+     * كلمة السر الرئيسية تاني (للحاجات الخطيرة). نفس عدّاد المحاولات بتاع الفتح: بيرمي `WRONG_PASSWORD`
+     * (ومعاه وقت الانتظار لو فيه) أو `LOCKED_OUT`.
+     */
+    fun requirePassword(password: String) {
         val h = loadHeader()
-        val key = openWithPassword(h, password) ?: return false
+        checkLockout(h)
+        val key = openWithPassword(h, password) ?: failed(h)
         Bytes.wipe(key)
-        return true
+        clearFailures(h)
     }
 
     fun changePassword(old: String, new: String) {
         val key = masterKey()
         checkPassword(new)
         val h = loadHeader()
-        val check = openWithPassword(h, old) ?: throw CoreError(Err.WRONG_PASSWORD)
+        checkLockout(h)
+        val check = openWithPassword(h, old) ?: failed(h)
         Bytes.wipe(check)
+        h.put("fail", 0).put("until", 0)
         wrapWithPassword(h, key, new)
         saveHeader(h)
     }
@@ -207,15 +206,26 @@ class Vault(
         if (!ok) throw CoreError(Err.WRONG_PASSWORD)
     }
 
-    private fun registerFailure(h: JSONObject) {
+    private fun checkLockout(h: JSONObject) {
+        val wait = h.optLong("until", 0) - now()
+        if (wait > 0) throw CoreError(Err.LOCKED_OUT, wait)
+    }
+
+    /** يسجّل محاولة غلط ويرمي `WRONG_PASSWORD` ومعاه وقت الانتظار. */
+    private fun failed(h: JSONObject): Nothing {
         val n = h.optInt("fail", 0) + 1
         h.put("fail", n)
         val wait = delayFor(n)
         if (wait > 0) h.put("until", now() + wait)
         saveHeader(h)
+        throw CoreError(Err.WRONG_PASSWORD, wait)
     }
 
-    private fun waitAfterFailure(h: JSONObject) = maxOf(0L, h.optLong("until", 0) - now())
+    private fun clearFailures(h: JSONObject) {
+        if (h.optInt("fail", 0) == 0) return
+        h.put("fail", 0).put("until", 0)
+        saveHeader(h)
+    }
 
     private fun loadHeader(): JSONObject {
         if (!headerFile.exists()) throw CoreError(Err.NOT_FOUND)
@@ -242,7 +252,10 @@ class Vault(
         private const val AAD_MK = "shen/master-key/v1"
         private const val AAD_CHECK = "shen/check/v1"
 
-        /** أول 4 محاولات غلط من غير انتظار، وبعدين 30 ث وبتتضاعف لحد 15 دقيقة. */
+        /**
+         * أول 4 محاولات غلط من غير انتظار، وبعدين 30 ث وبتتضاعف لحد 15 دقيقة. نفس الجدول لكل كلمات السر:
+         * الرئيسية، كلمة سر البروفايل، وكلمات سر المفاتيح.
+         */
         fun delayFor(failures: Int): Long {
             if (failures < 5) return 0
             val shift = minOf(failures - 5, 5)

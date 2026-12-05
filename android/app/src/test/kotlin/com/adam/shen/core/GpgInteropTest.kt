@@ -101,6 +101,27 @@ class GpgInteropTest {
     }
 
     @Test
+    fun gpgVerifiesSignaturesFromPqKeys() {
+        // gpg لسه مبيشفّرش لمفاتيح RFC 9980، بس بيستورد المفتاح العام وبيتحقق من توقيعاته (Ed25519)
+        val key = pgp.generate("Shen PQ <pq@example.org>", "shen pass", KeyAlgo.PQ, null)
+        val imp = gpg("--import", input = pgp.armor(pgp.publicPart(key)).toByteArray())
+        assertEquals(imp.err, 0, imp.code)
+        val msg = "signed by a quantum-resistant key\n".toByteArray()
+
+        val clear = ByteArrayOutputStream()
+        pgp.sign(ByteArrayInputStream(msg), clear, key, "shen pass", SignMode.CLEAR, armor = true)
+        val v1 = gpg("--verify", input = clear.toByteArray())
+        assertTrue(v1.err, v1.err.contains("GOODSIG"))
+
+        val detached = ByteArrayOutputStream()
+        pgp.sign(ByteArrayInputStream(msg), detached, key, "shen pass", SignMode.DETACHED, armor = true)
+        val sigFile = File(tmp.root, "pq.sig").apply { writeBytes(detached.toByteArray()) }
+        val dataFile = File(tmp.root, "pq.txt").apply { writeBytes(msg) }
+        val v2 = gpg("--verify", sigFile.path, dataFile.path)
+        assertTrue(v2.err, v2.err.contains("GOODSIG"))
+    }
+
+    @Test
     fun shenReadsWhatGpgMakes() {
         val gen = gpg("--quick-generate-key", "GPG User <gpg@example.org>", "ed25519", "sign,cert", "1y", pass = "gpg pass")
         assertEquals(gen.err, 0, gen.code)

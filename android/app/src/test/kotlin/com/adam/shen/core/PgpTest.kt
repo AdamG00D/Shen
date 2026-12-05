@@ -33,7 +33,7 @@ class PgpTest {
 
     @Test
     fun generatesUsableKeysOfEveryKind() {
-        for (algo in listOf(KeyAlgo.CV25519, KeyAlgo.V6)) {
+        for (algo in listOf(KeyAlgo.CV25519, KeyAlgo.V6, KeyAlgo.PQ)) {
             val k = key(algo)
             val s = pgp.summary(k)
             assertEquals(true, s["secret"])

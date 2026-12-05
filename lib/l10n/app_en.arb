@@ -18,6 +18,7 @@
   "errExists": "Already exists.",
   "errTooLarge": "This is too large.",
   "errInvalid": "Some of the input is missing or invalid.",
+  "errUnsupported": "Shen doesn't support this key type yet (such as ML-DSA signatures).",
   "errEncryptedNotSigned": "This message is encrypted — use “Decrypt / verify”.",
   "errNotBackup": "This file isn't a Shen backup.",
   "errCancelled": "Cancelled.",
@@ -149,6 +150,9 @@
   "algoRsaHelp": "For old systems that don't support Ed25519. Slower and larger.",
   "algoV6": "OpenPGP v6 (RFC 9580)",
   "algoV6Help": "The newest format. gpg and Kleopatra don't support it yet.",
+  "algoPq": "Ed25519 + ML-KEM (quantum-resistant)",
+  "algoPqHelp": "Protects your messages from quantum computers. gpg and Kleopatra can't encrypt to it yet; on a computer it opens with sq (Sequoia).",
+  "quantumResistant": "Quantum-resistant",
   "createKey": "Create key",
   "rsaSlow": "RSA keys take a while... please wait.",
   "sharePublicKey": "Share public key",
@@ -275,6 +279,16 @@
   "recipients": "Recipients",
   "noRecipientsChosen": "Choose at least one recipient.",
   "unverifiedRecipientWarning": "One recipient's key isn't verified — if it's not really theirs, someone else could read the message.",
+  "pqMessageAll": "This message is quantum-resistant: every recipient has a quantum-resistant key.",
+  "pqMessageWeak": "This message won't be quantum-resistant — it's only as strong as its weakest recipient, and these keys are ordinary: {names}",
+  "@pqMessageWeak": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "pqYourKey": "your own key",
   "encryptToSelf": "Also encrypt to myself",
   "encryptToSelfHelp": "So you can read what you sent later",
   "signMessage": "Sign",

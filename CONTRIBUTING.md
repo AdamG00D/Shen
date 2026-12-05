@@ -19,6 +19,9 @@ flutter test                                       # UI, l10n and logic tests
 (cd android && ./gradlew :app:testDebugUnitTest)   # the crypto core, incl. interop with GnuPG (install gpg)
 ```
 
+The interop tests skip themselves when the tool is missing. `SqInteropTest` needs Sequoia's `sq` built with OpenSSL
+3.5+ (post-quantum keys): Fedora's `sequoia-sq` works, or point `SHEN_SQ` at another `sq`.
+
 You don't need the signing key: the project builds with the debug key without it.
 
 ## Rules

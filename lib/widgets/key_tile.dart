@@ -15,7 +15,7 @@ String shortKeyId(String keyId) {
   return '${id.substring(0, 4)} ${id.substring(4, 8)} · ${id.substring(8, 12)} ${id.substring(12, 16)}';
 }
 
-/// الحالات: منتهي / ملغي / هيخلص قريب / الافتراضي / من غير كلمة سر / متأكد منه / كل البروفايلات.
+/// الحالات: منتهي / ملغي / هيخلص قريب / الافتراضي / من غير كلمة سر / متأكد منه / مقاوم للكوانتم / كل البروفايلات.
 List<Widget> keyChips(BuildContext context, KeyInfo k, {bool showScope = true}) {
   final p = context.palette;
   final l = context.l10n;
@@ -27,6 +27,7 @@ List<Widget> keyChips(BuildContext context, KeyInfo k, {bool showScope = true}) 
     if (k.isDefault) Chip2(l.defaultKey, color: p.accentText),
     if (k.secret && !k.protected) Chip2(l.noPassphrase, color: p.warning),
     if (!k.secret && k.verified) Chip2(l.verified, color: p.success),
+    if (k.pq && k.usable) Chip2(l.quantumResistant),
     if (!k.secret && showScope && k.shared) Chip2(l.allProfiles),
   ];
 }

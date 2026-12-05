@@ -152,6 +152,7 @@ class _EncryptOptionsViewState extends State<EncryptOptionsView> {
             const SizedBox(height: 8),
             Text(l.unverifiedRecipientWarning, style: TextStyle(color: p.warning, fontSize: 12.5, height: 1.5)),
           ],
+          _QuantumStatus(chosen: chosen, options: o),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -200,6 +201,48 @@ class _EncryptOptionsViewState extends State<EncryptOptionsView> {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// هل الرسالة هتبقى مقاومة للكوانتم؟ بيظهر بس لو فيه مستلم واحد على الأقل مفتاحه مقاوم.
+/// الرسالة قوتها على قد أضعف مستلم — ومفتاحي أنا (لو بشفّر لنفسي) واحد منهم.
+class _QuantumStatus extends StatelessWidget {
+  const _QuantumStatus({required this.chosen, required this.options});
+
+  final List<KeyInfo> chosen;
+  final EncryptOptions options;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.palette;
+    final s = Session.instance;
+    // نفس اختيار الـ core: مفتاح التوقيع أو الافتراضي، ولو منتهي / ملغي بيتخطّى
+    final selfFp = options.signWith ?? s.defaultKey?.fp;
+    final self = options.self ? s.keys.where((k) => k.fp == selfFp && k.usable && k.canEncrypt).firstOrNull : null;
+    final all = [...chosen, if (self != null && !chosen.any((k) => k.fp == self.fp)) self];
+    if (!all.any((k) => k.pq)) return const SizedBox.shrink();
+    final weak = all.where((k) => !k.pq).map((k) => k.fp == self?.fp ? l.pqYourKey : k.label).toList();
+    final color = weak.isEmpty ? p.success : p.warning;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 7),
+            child: Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              weak.isEmpty ? l.pqMessageAll : l.pqMessageWeak(weak.join(l.localeName == 'ar' ? '، ' : ', ')),
+              style: TextStyle(color: color, fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

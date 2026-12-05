@@ -21,6 +21,9 @@ flutter test                                       # تيستات الواجهة
 (cd android && ./gradlew :app:testDebugUnitTest)   # محرك التشفير + التوافق مع GnuPG (سطّب gpg)
 ```
 
+تيستات التوافق بتتخطّى نفسها لو البرنامج مش موجود. `SqInteropTest` محتاج `sq` بتاع Sequoia متبني على OpenSSL 3.5 أو
+أحدث (للمفاتيح المقاومة للكوانتم): `sequoia-sq` بتاع Fedora شغال، أو حط مكان `sq` تاني في `SHEN_SQ`.
+
 مش محتاج مفتاح التوقيع: المشروع بيتبني بمفتاح debug من غيره.
 
 ## القواعد

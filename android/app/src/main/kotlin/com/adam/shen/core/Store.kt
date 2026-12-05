@@ -86,6 +86,9 @@ class Profile(
     var dek: String,
     /** != null يعني البروفايل ليه كلمة سر لوحده. */
     var kdf: KdfParams?,
+    /** محاولات كلمة سر البروفايل الغلط ورا بعض، ولحد إمتى لازم يستنى (نفس جدول [Vault.delayFor]). */
+    var fail: Int = 0,
+    var until: Long = 0,
 ) {
     val hasPassword get() = kdf != null
 
@@ -96,6 +99,8 @@ class Profile(
         .put("created", created)
         .put("dek", dek)
         .put("kdf", kdf?.toJson() ?: JSONObject.NULL)
+        .put("fail", fail)
+        .put("until", until)
 
     companion object {
         fun fromJson(o: JSONObject) = Profile(
@@ -105,6 +110,8 @@ class Profile(
             o.optLong("created"),
             o.getString("dek"),
             if (o.isNull("kdf")) null else KdfParams.fromJson(o.getJSONObject("kdf")),
+            o.optInt("fail"),
+            o.optLong("until"),
         )
     }
 }
@@ -119,7 +126,11 @@ class Profile(
  * ```
  * كل ملف ليه AAD فيه اسمه + id البروفايل، فمينفعش حد يبدّل ملف بروفايل بملف بروفايل تاني.
  */
-class Store(private val vault: Vault, private val strength: KdfStrength = KdfStrength.STANDARD) {
+class Store(
+    private val vault: Vault,
+    private val strength: KdfStrength = KdfStrength.STANDARD,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     private val profiles = mutableListOf<Profile>()
     private val deks = mutableMapOf<String, ByteArray>()
     private val data = mutableMapOf<String, ProfileData>()
@@ -170,7 +181,7 @@ class Store(private val vault: Vault, private val strength: KdfStrength = KdfStr
     fun createProfile(name: String, color: Int, password: String?): Profile {
         val clean = cleanName(name)
         val dek = Bytes.random(32)
-        val p = Profile(Bytes.randomId(), clean, color, System.currentTimeMillis(), "", null)
+        val p = Profile(Bytes.randomId(), clean, color, now(), "", null)
         wrapDek(p, dek, password)
         profiles += p
         openProfile(p, dek)
@@ -204,10 +215,13 @@ class Store(private val vault: Vault, private val strength: KdfStrength = KdfStr
         saveProfiles()
     }
 
+    /** نفس حد المحاولات بتاع كلمة السر الرئيسية، والعدّاد محفوظ (قفل التطبيق وفتحه مبيصفّروش). */
     fun unlockProfile(id: String, password: String) {
         val p = profile(id)
         if (isOpen(id)) return
         val kdf = p.kdf ?: throw CoreError(Err.INVALID)
+        val wait = p.until - now()
+        if (wait > 0) throw CoreError(Err.LOCKED_OUT, wait)
         val inner = Aead.open(vault.masterKey(), Bytes.unb64(p.dek), aadDek(id))
         val pw = Kdf.normalize(password)
         val kek = Kdf.argon2id(pw, kdf)
@@ -215,9 +229,18 @@ class Store(private val vault: Vault, private val strength: KdfStrength = KdfStr
         val dek = try {
             Aead.open(kek, inner, aadProfileDek(id))
         } catch (e: CoreError) {
-            throw CoreError(Err.WRONG_PASSWORD)
+            p.fail++
+            val delay = Vault.delayFor(p.fail)
+            p.until = if (delay > 0) now() + delay else 0
+            saveProfiles()
+            throw CoreError(Err.WRONG_PASSWORD, delay)
         } finally {
             Bytes.wipe(kek)
+        }
+        if (p.fail != 0) {
+            p.fail = 0
+            p.until = 0
+            saveProfiles()
         }
         openProfile(p, dek)
     }

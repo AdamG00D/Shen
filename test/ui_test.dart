@@ -207,6 +207,39 @@ void main() {
     expect(find.textContaining('BEGIN PGP MESSAGE'), findsOneWidget);
   });
 
+  testWidgets('the encrypt screen says if the message resists quantum computers', (tester) async {
+    core
+      ..exists = true
+      ..unlocked = true;
+    core.profiles.add({'id': 'p0', 'name': 'P', 'color': 0, 'hasPassword': false, 'open': true});
+    core.active = 'p0';
+    core.keys['p0'] = [FakeCore.key('Me', pq: true)];
+    core.contacts['p0'] = [FakeCore.key('Bob', secret: false, n: 2, verified: true)];
+    await startApp(tester, language: 'en');
+    final l = l10n(tester);
+    await tester.tap(find.text(l.tools));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.encryptText));
+    await tester.pumpAndSettle();
+    // مفيش مستلمين مقاومين: مفيش سطر
+    expect(find.text(l.pqMessageAll), findsNothing);
+    final self = find.widgetWithText(SwitchListTile, l.encryptToSelf);
+    await tester.ensureVisible(self);
+    await tester.tap(self);
+    await tester.pumpAndSettle();
+    expect(find.text(l.pqMessageAll), findsOneWidget);
+    // بوب مفتاحه عادي ← تحذير باسمه
+    await tester.tap(find.text(l.add));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bob').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.selectedCount(1)));
+    await tester.pumpAndSettle();
+    expect(find.text(l.pqMessageAll), findsNothing);
+    expect(find.text(l.pqMessageWeak('Bob')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('after lock + unlock: back on the same tab, nothing else kept', (tester) async {
     core
       ..exists = true

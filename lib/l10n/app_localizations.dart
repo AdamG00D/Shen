@@ -206,6 +206,12 @@ abstract class AppLocalizations {
   /// **'في بيانات ناقصة أو غلط.'**
   String get errInvalid;
 
+  /// No description provided for @errUnsupported.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع المفتاح ده لسه مش مدعوم في شِن (زي توقيعات ML-DSA).'**
+  String get errUnsupported;
+
   /// No description provided for @errEncryptedNotSigned.
   ///
   /// In ar, this message translates to:
@@ -992,6 +998,24 @@ abstract class AppLocalizations {
   /// **'أحدث صيغة. gpg وكيلوباترا لسه مبيدعموهاش.'**
   String get algoV6Help;
 
+  /// No description provided for @algoPq.
+  ///
+  /// In ar, this message translates to:
+  /// **'Ed25519 + ML-KEM (مقاوم للكوانتم)'**
+  String get algoPq;
+
+  /// No description provided for @algoPqHelp.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيحمي رسايلك من كمبيوترات الكوانتم. gpg وكيلوباترا لسه مبيعرفوش يشفّروله، بس بيتفك على الكمبيوتر ببرنامج sq.'**
+  String get algoPqHelp;
+
+  /// No description provided for @quantumResistant.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقاوم للكوانتم'**
+  String get quantumResistant;
+
   /// No description provided for @createKey.
   ///
   /// In ar, this message translates to:
@@ -1747,6 +1771,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'في مستلم لسه متأكدتش من مفتاحه — لو المفتاح مش بتاعه فعلاً حد تاني هيقدر يقرا الرسالة.'**
   String get unverifiedRecipientWarning;
+
+  /// No description provided for @pqMessageAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرسالة دي مقاومة للكوانتم: كل المستلمين مفاتيحهم مقاومة.'**
+  String get pqMessageAll;
+
+  /// No description provided for @pqMessageWeak.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرسالة دي مش هتبقى مقاومة للكوانتم — قوتها على قد أضعف مستلم، والمفاتيح دي عادية: {names}'**
+  String pqMessageWeak(String names);
+
+  /// No description provided for @pqYourKey.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفتاحك'**
+  String get pqYourKey;
 
   /// No description provided for @encryptToSelf.
   ///

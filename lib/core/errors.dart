@@ -24,6 +24,7 @@ String errorText(AppLocalizations l, Object e) {
     'EXISTS' => l.errExists,
     'TOO_LARGE' => l.errTooLarge,
     'INVALID' => e.detail == 'encrypted' ? l.errEncryptedNotSigned : l.errInvalid,
+    'UNSUPPORTED' => l.errUnsupported,
     'NOT_BACKUP' => l.errNotBackup,
     'CANCELLED' => l.errCancelled,
     'IO' => l.errIo,

@@ -2,12 +2,15 @@ package com.adam.shen.core
 
 import org.bouncycastle.bcpg.ArmoredOutputStream
 import org.bouncycastle.bcpg.S2K
+import org.bouncycastle.bcpg.SignatureSubpacketTags
 import org.bouncycastle.openpgp.PGPException
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.bouncycastle.openpgp.PGPSignature
 import org.bouncycastle.openpgp.api.MessageEncryptionMechanism
 import org.bouncycastle.openpgp.api.OpenPGPCertificate
 import org.bouncycastle.openpgp.api.OpenPGPKey
+import org.bouncycastle.openpgp.api.OpenPGPKeyGenerator
+import org.bouncycastle.openpgp.api.SignatureParameters
 import org.bouncycastle.openpgp.operator.bc.BcPBEKeyEncryptionMethodGenerator
 import org.pgpainless.PGPainless
 import org.pgpainless.algorithm.AEADAlgorithm
@@ -15,6 +18,7 @@ import org.pgpainless.algorithm.AlgorithmSuite
 import org.pgpainless.algorithm.Feature
 import org.pgpainless.algorithm.CompressionAlgorithm
 import org.pgpainless.algorithm.DocumentSignatureType
+import org.pgpainless.algorithm.EncryptionPurpose
 import org.pgpainless.algorithm.KeyFlag
 import org.pgpainless.algorithm.OpenPGPKeyVersion
 import org.pgpainless.algorithm.StreamEncoding
@@ -61,6 +65,13 @@ enum class KeyAlgo {
 
     /** Ed25519 + X25519 بصيغة v6 (RFC 9580) — أحدث، بس gpg لسه مبيدعموش. */
     V6,
+
+    /**
+     * مقاوم للكوانتم (RFC 9980): v4، المفتاح الأساسي ومفتاح التوقيع Ed25519، ومفتاح تشفير واحد بس هجين
+     * ML-KEM-768 + X25519 (الرسالة متتفكش غير لو الاتنين اتكسروا). gpg بيستورده وبيتحقق من توقيعاته، بس
+     * مبيعرفش يشفّر له؛ sq (Sequoia) بيعرف.
+     */
+    PQ,
 }
 
 enum class SignMode { CLEAR, DETACHED, INLINE }
@@ -119,6 +130,7 @@ class Pgp {
     // ---------------- إنشاء ----------------
 
     fun generate(userId: String, passphrase: String?, algo: KeyAlgo, expires: Date?): OpenPGPKey {
+        if (algo == KeyAlgo.PQ) return generatePq(userId, passphrase, expires)
         val b = when (algo) {
             KeyAlgo.CV25519 -> api.buildKey(OpenPGPKeyVersion.v4)
                 .setPrimaryKey(KeySpec.getBuilder(KeyType.EDDSA_LEGACY(EdDSALegacyCurve._Ed25519), KeyFlag.CERTIFY_OTHER))
@@ -142,6 +154,8 @@ class Pgp {
                 .setPrimaryKey(KeySpec.getBuilder(KeyType.Ed25519(), KeyFlag.CERTIFY_OTHER))
                 .addSubkey(KeySpec.getBuilder(KeyType.Ed25519(), KeyFlag.SIGN_DATA))
                 .addSubkey(KeySpec.getBuilder(KeyType.X25519(), KeyFlag.ENCRYPT_COMMS, KeyFlag.ENCRYPT_STORAGE))
+
+            KeyAlgo.PQ -> throw IllegalStateException()
         }
         // مفاتيح v4 بتعلن إنها بتفهم SEIPDv1 بس (زي مفاتيح gpg / كيلوباترا): لو أعلنّا SEIPDv2 هنا،
         // الناس اللي بيستخدموا برامج حديثة هيبعتوا رسايل gpg مش هيعرف يفكها لو المفتاح اتنقل للكمبيوتر.
@@ -154,11 +168,36 @@ class Pgp {
         if (passphrase.isNullOrEmpty() || algo == KeyAlgo.V6) return key
         // كلمة السر بتتحط بعد الإنشاء مش جوه الـ builder: الـ builder بيستخدم نفس الـ salt (يعني نفس المفتاح المشتق)
         // لكل المفاتيح الفرعية، والمحرر بيدّي كل مفتاح فرعي salt لوحده.
-        return api.modify(key).changePassphraseFromOldPassphrase(Passphrase.emptyPassphrase())
+        return withPassphrase(key, passphrase)
+    }
+
+    /**
+     * PGPainless لسه معندوش أنواع ML-KEM، فالمفتاح بيتعمل بـ Bouncy Castle مباشرة، والباقي (الصلاحية،
+     * كلمة السر، وكل التعديلات بعد كده) بـ PGPainless عادي.
+     * التفضيلات من Bouncy Castle: AES-256 الأول و AES-256-OCB (SEIPDv2) زي ما RFC 9980 بيقول — فالرسالة اللي كل
+     * مستلمينها مفاتيحهم مقاومة بتطلع SEIPDv2، ولو فيه مستلم عادي بتنزل لـ SEIPDv1 اللي الكل بيفهمه.
+     * إلا الـ hash: Bouncy Castle بيحط SHA3 الأول، و gpg / كيلوباترا مبيعرفوش يتحققوا من توقيع بـ SHA3 —
+     * فبنحط نفس ترتيب المفاتيح العادية (SHA-512 الأول).
+     */
+    private fun generatePq(userId: String, passphrase: String?, expires: Date?): OpenPGPKey = guard {
+        val built = OpenPGPKeyGenerator(api.implementation, 4, false, Date())
+            .withPrimaryKey({ it.generateLegacyEd25519KeyPair() }, GPG_HASHES)
+            .addSigningSubkey { it.generateLegacyEd25519KeyPair() }
+            .addEncryptionSubkey { it.generateMLKEM768X25519KeyPair() }
+            .addUserId(userId)
+            .build()
+        // Bouncy Castle بيحط صلاحية 5 سنين من نفسه — بنحط اللي المستخدم اختاره (null = ملوش نهاية)
+        val key = api.modify(built, editTime(built))
+            .setExpirationDate(expires, SecretKeyRingProtector.unprotectedKeys())
+            .done()
+        if (passphrase.isNullOrEmpty()) key else withPassphrase(key, passphrase)
+    }
+
+    private fun withPassphrase(key: OpenPGPKey, passphrase: String): OpenPGPKey =
+        api.modify(key).changePassphraseFromOldPassphrase(Passphrase.emptyPassphrase())
             .withSecureDefaultSettings()
             .toNewPassphrase(Passphrase.fromPassword(passphrase))
             .done()
-    }
 
     /** شهادة إلغاء جاهزة (armored): لو المفتاح اتسرق أو ضاع، بتنشرها فالناس تعرف إنه ملغي. */
     fun revocationCertificate(key: OpenPGPKey, passphrase: String?): String = guard {
@@ -222,6 +261,7 @@ class Pgp {
 
     /** أوقّع على هويات شهادة حد تاني بمفتاحي (يعني "أنا اتأكدت إن المفتاح ده بتاعه"). */
     fun certify(myKey: OpenPGPKey, passphrase: String?, cert: OpenPGPCertificate): OpenPGPCertificate = guard {
+        checkSupported(cert)
         unlockOrThrow(myKey, passphrase)
         val uids = cert.getValidUserIds(Date()).map { it.userId }
         if (uids.isEmpty()) throw CoreError(Err.INVALID)
@@ -239,6 +279,7 @@ class Pgp {
     /** يدمج نسخة أحدث من نفس الشهادة (صلاحية جديدة، إلغاء، هويات...). */
     fun merge(base: OpenPGPCertificate, update: OpenPGPCertificate): OpenPGPCertificate = guard {
         if (!Bytes.equal(base.fingerprint, update.fingerprint)) throw CoreError(Err.INVALID)
+        checkSupported(update)
         api.mergeCertificate(publicPart(base), publicPart(update))
     }
 
@@ -250,8 +291,18 @@ class Pgp {
 
     // ---------------- معلومات ----------------
 
+    /**
+     * بيرمي `UNSUPPORTED` لو الشهادة فيها نوع PGPainless لسه مبيعرفوش (زي ML-DSA)، و`BAD_DATA` لو بايظة.
+     */
     fun summary(c: OpenPGPCertificate, now: Date = Date()): Map<String, Any?> {
-        val info = api.inspect(c, now)
+        checkSupported(c)
+        val info = try {
+            api.inspect(c, now)
+        } catch (e: NoSuchElementException) {
+            throw CoreError(Err.UNSUPPORTED)
+        } catch (e: RuntimeException) {
+            throw CoreError(Err.BAD_DATA)
+        }
         val expires = safe { info.primaryKeyExpirationDate }
         val revoked = !info.revocationState.isNotRevoked()
         val primaryUid = info.primaryUserId ?: info.userIds.firstOrNull()
@@ -285,11 +336,27 @@ class Pgp {
             "secret" to (c is OpenPGPKey),
             "protected" to (c is OpenPGPKey && isProtected(c)),
             "canEncrypt" to info.isUsableForEncryption,
+            "pq" to isQuantumResistant(c, now),
             "canSign" to (if (c is OpenPGPKey) info.isUsableForSigning else info.isSigningCapable),
             "canCertify" to (c is OpenPGPKey && info.isUsableForThirdPartyCertification),
             "subkeys" to subkeys,
         )
     }
+
+    /** الشهادة فيها نوع مفاتيح مش مدعوم؟ (PGPainless 2.0.5 بيقع لو شاف ML-DSA / SLH-DSA). */
+    fun isSupported(c: OpenPGPCertificate): Boolean = c.keys.none { it.pgpPublicKey.algorithm in UNSUPPORTED_ALGOS }
+
+    private fun checkSupported(c: OpenPGPCertificate) {
+        if (!isSupported(c)) throw CoreError(Err.UNSUPPORTED)
+    }
+
+    /**
+     * التشفير للشهادة دي مقاوم للكوانتم: فيها مفتاح تشفير صالح من ML-KEM. وقت التشفير بنستخدم مفاتيح ML-KEM بس
+     * (شوف [PQ_FIRST])، فمفتاح X25519 عادي جنبه مش بيضعّف الرسالة.
+     */
+    fun isQuantumResistant(c: OpenPGPCertificate, now: Date = Date()): Boolean = safe {
+        api.inspect(c, now).getEncryptionSubkeys(EncryptionPurpose.ANY).any { it.pgpPublicKey.algorithm in PQ_KEMS }
+    } ?: false
 
     // ---------------- تشفير / فك ----------------
 
@@ -305,8 +372,9 @@ class Pgp {
         if (recipients.isEmpty()) throw CoreError(Err.INVALID)
         val enc = EncryptionOptions.get(api)
         for (r in recipients) {
+            checkSupported(r)
             try {
-                enc.addRecipient(publicPart(r))
+                enc.addRecipient(publicPart(r), PQ_FIRST)
             } catch (e: KeyException) {
                 throw CoreError(Err.CANNOT_ENCRYPT, detail = fingerprint(r))
             } catch (e: IllegalArgumentException) {
@@ -577,6 +645,9 @@ class Pgp {
         throw CoreError(Err.BAD_DATA)
     } catch (e: AssertionError) {
         throw CoreError(Err.BAD_DATA)
+    } catch (e: NoSuchElementException) {
+        // PGPainless بيرمي ده لما يقابل نوع خوارزمية ميعرفوش
+        throw CoreError(Err.UNSUPPORTED)
     }
 
     private inline fun <T> safe(block: () -> T): T? = try {
@@ -609,6 +680,30 @@ class Pgp {
     companion object {
         const val BUFFER = 64 * 1024
 
+        /** تفضيلات الـ hash في التوقيع الذاتي: SHA-512، SHA-384، SHA-256، SHA-224 (من غير SHA3 اللي gpg مبيفهمهوش). */
+        private val GPG_HASHES = object : SignatureParameters.Callback {
+            override fun apply(parameters: SignatureParameters): SignatureParameters =
+                parameters.setHashedSubpacketsFunction { gen ->
+                    gen.removePacketsOfType(SignatureSubpacketTags.PREFERRED_HASH_ALGS)
+                    gen.setPreferredHashAlgorithms(false, intArrayOf(10, 9, 8, 11))
+                    gen
+                }
+        }
+
+        /** ML-KEM-768+X25519 و ML-KEM-1024+X448 (RFC 9980). */
+        val PQ_KEMS = setOf(35, 36)
+
+        /** ML-DSA و SLH-DSA (RFC 9980): PGPainless 2.0.5 لسه مبيعرفهمش. */
+        private val UNSUPPORTED_ALGOS = setOf(30, 31, 32, 33, 34)
+
+        /**
+         * لو الشهادة فيها مفتاح تشفير ML-KEM بنشفّر له هو بس: لو شفّرنا لمفتاح X25519 العادي كمان (اللي PGPainless
+         * بيعمله افتراضياً) كمبيوتر الكوانتم يفك الرسالة من عنده.
+         */
+        private val PQ_FIRST = EncryptionOptions.EncryptionKeySelector { keys ->
+            keys.filter { it.pgpPublicKey.algorithm in PQ_KEMS }.ifEmpty { keys }
+        }
+
         /** تفضيلات مفاتيح v4: نفس الافتراضي بس من غير AEAD / SEIPDv2. */
         private val V4_SUITE = AlgorithmSuite.defaultAlgorithmSuite.modify()
             .overrideFeatures(Feature.MODIFICATION_DETECTION)
@@ -626,6 +721,13 @@ class Pgp {
             26 -> "X448"
             27 -> "Ed25519"
             28 -> "Ed448"
+            30 -> "ML-DSA-65+Ed25519"
+            31 -> "ML-DSA-87+Ed448"
+            32 -> "SLH-DSA-128s"
+            33 -> "SLH-DSA-128f"
+            34 -> "SLH-DSA-256s"
+            35 -> "ML-KEM-768+X25519"
+            36 -> "ML-KEM-1024+X448"
             else -> "#$algo"
         }
 

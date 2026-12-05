@@ -32,7 +32,22 @@ jobs:
       - run: flutter test
       # بيتبني بمفتاح debug (مفتاح التوقيع مش في المستودع) — وبيجهّز gradlew للتيستات اللي بعده
       - run: flutter build apk --debug
-      - name: Crypto core tests (JVM, incl. GnuPG interop)
+      # sq (Sequoia) بدعم المفاتيح المقاومة للكوانتم (RFC 9980، محتاج OpenSSL 3.5+) — من Fedora، لأن نسخة Ubuntu
+      # قديمة. SqInteropTest بيلاقيه عن طريق SHEN_SQ.
+      - name: Sequoia sq with post-quantum support (Fedora container)
+        run: |
+          docker build -q -t shen-sq - <<'EOF'
+          FROM registry.fedoraproject.org/fedora:45
+          RUN dnf -y install sequoia-sq && dnf clean all
+          EOF
+          cat > "$RUNNER_TEMP/sq" <<EOF
+          #!/bin/sh
+          exec docker run --rm -i --user $(id -u):$(id -g) -e HOME=/tmp -v /tmp:/tmp shen-sq sq "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/sq"
+          "$RUNNER_TEMP/sq" version
+          echo "SHEN_SQ=$RUNNER_TEMP/sq" >> "$GITHUB_ENV"
+      - name: Crypto core tests (JVM, incl. GnuPG and Sequoia interop)
         run: |
           gpg --version | head -1
           cd android && ./gradlew :app:testDebugUnitTest --console=plain

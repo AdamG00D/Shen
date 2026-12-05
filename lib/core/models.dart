@@ -97,6 +97,7 @@ class KeyInfo {
     required this.secret,
     required this.protected,
     required this.canEncrypt,
+    this.pq = false,
     required this.canSign,
     required this.canCertify,
     required this.subkeys,
@@ -121,6 +122,9 @@ class KeyInfo {
   final bool secret;
   final bool protected;
   final bool canEncrypt;
+
+  /// التشفير ليه مقاوم للكوانتم (فيه مفتاح تشفير ML-KEM صالح — RFC 9980).
+  final bool pq;
   final bool canSign;
   final bool canCertify;
   final List<SubkeyInfo> subkeys;
@@ -165,6 +169,7 @@ class KeyInfo {
         secret: m['secret'] == true,
         protected: m['protected'] == true,
         canEncrypt: m['canEncrypt'] == true,
+        pq: m['pq'] == true,
         canSign: m['canSign'] == true,
         canCertify: m['canCertify'] == true,
         subkeys: (m['subkeys'] as List? ?? const [])

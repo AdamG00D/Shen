@@ -52,7 +52,7 @@
 <div class="feat"><div class="ic">🔐</div><h3>Encrypt / decrypt</h3><p>Text and files of any size, to one or more people or with a password.</p></div>
 <div class="feat"><div class="ic">✍️</div><h3>Sign / verify</h3><p>Cleartext signatures or detached .sig files, with a plain green / yellow / red result.</p></div>
 <div class="feat"><div class="ic">📷</div><h3>Key verification</h3><p>Scan a QR code from the other phone, compare fingerprints, or certify their key with yours.</p></div>
-<div class="feat"><div class="ic">🔑</div><h3>Key management</h3><p>Ed25519, RSA-4096 or the new v6 format; expiry, passphrase, identities, and a revocation certificate with every key.</p></div>
+<div class="feat"><div class="ic">🔑</div><h3>Key management</h3><p>Ed25519, RSA-4096, v6 or a quantum-resistant key (ML-KEM); expiry, passphrase, identities, and a revocation certificate with every key.</p></div>
 <div class="feat"><div class="ic">💾</div><h3>Encrypted backups</h3><p>Everything or one profile, in an open OpenPGP format you can decrypt without Shen.</p></div>
 <div class="feat"><div class="ic">📴</div><h3>Fully offline</h3><p>No INTERNET permission, so it cannot send anything anywhere.</p></div>
 <div class="feat"><div class="ic">🌙</div><h3>Arabic and English</h3><p>Light and dark themes, accent colours, and &quot;Open with&quot; for .asc / .pgp / .sig files.</p></div>
@@ -62,6 +62,7 @@
 <li>Secret keys stay encrypted with their own passphrases inside the vault.</li>
 <li>Fingerprint unlock is optional and cryptographically bound.</li>
 <li>Auto-lock, screenshots blocked, a self-clearing clipboard, and the master password asked again for anything dangerous.</li>
+<li>Optional quantum-resistant keys: hybrid ML-KEM-768 + X25519 encryption (RFC 9980), and Shen tells you whether a message really is quantum-resistant.</li>
 <li>The OpenPGP engine is PGPainless on Bouncy Castle; tests check interoperability with GnuPG both ways.</li>
 </ul></section>
 <section class="seek"><h2>Looking for PGP on your phone?</h2><p>If you’re looking for a PGP encryption app for Android, a way to encrypt and sign your messages and files, or a Kleopatra / GnuPG alternative on mobile — that’s what Shen is for, fully offline.</p></section>

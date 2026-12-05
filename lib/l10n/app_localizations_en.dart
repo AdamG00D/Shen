@@ -69,6 +69,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errInvalid => 'Some of the input is missing or invalid.';
 
   @override
+  String get errUnsupported =>
+      'Shen doesn\'t support this key type yet (such as ML-DSA signatures).';
+
+  @override
   String get errEncryptedNotSigned =>
       'This message is encrypted — use “Decrypt / verify”.';
 
@@ -553,6 +557,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The newest format. gpg and Kleopatra don\'t support it yet.';
 
   @override
+  String get algoPq => 'Ed25519 + ML-KEM (quantum-resistant)';
+
+  @override
+  String get algoPqHelp =>
+      'Protects your messages from quantum computers. gpg and Kleopatra can\'t encrypt to it yet; on a computer it opens with sq (Sequoia).';
+
+  @override
+  String get quantumResistant => 'Quantum-resistant';
+
+  @override
   String get createKey => 'Create key';
 
   @override
@@ -990,6 +1004,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get unverifiedRecipientWarning =>
       'One recipient\'s key isn\'t verified — if it\'s not really theirs, someone else could read the message.';
+
+  @override
+  String get pqMessageAll =>
+      'This message is quantum-resistant: every recipient has a quantum-resistant key.';
+
+  @override
+  String pqMessageWeak(String names) {
+    return 'This message won\'t be quantum-resistant — it\'s only as strong as its weakest recipient, and these keys are ordinary: $names';
+  }
+
+  @override
+  String get pqYourKey => 'your own key';
 
   @override
   String get encryptToSelf => 'Also encrypt to myself';

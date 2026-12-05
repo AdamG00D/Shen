@@ -15,7 +15,14 @@ class FakeCore {
   String active = '';
   int _n = 0;
 
-  static Map<String, Object?> key(String name, {bool secret = true, String scope = 'profile', bool verified = false, int n = 1}) => {
+  static Map<String, Object?> key(
+    String name, {
+    bool secret = true,
+    String scope = 'profile',
+    bool verified = false,
+    int n = 1,
+    bool pq = false,
+  }) => {
         'fp': (n.toRadixString(16).padLeft(2, '0')) * 20,
         'keyId': (n.toRadixString(16).padLeft(2, '0')) * 8,
         'version': 4,
@@ -30,6 +37,7 @@ class FakeCore {
         'secret': secret,
         'protected': secret,
         'canEncrypt': true,
+        'pq': pq,
         'canSign': true,
         'canCertify': secret,
         'subkeys': const [],

@@ -33,7 +33,9 @@ python3 tool/generate_icon.py        # regenerate the launcher icon (needs Pillo
 ```
 
 The Gradle tests need `flutter pub get` first (Gradle reads the Flutter SDK path from `android/local.properties`).
-`GpgInteropTest` is skipped when `gpg` is not installed; CI installs it.
+`GpgInteropTest` is skipped when `gpg` is not installed; CI installs it. `SqInteropTest` (post-quantum keys with
+Sequoia) is skipped unless `sq` is built with OpenSSL (Fedora's `sequoia-sq` is; Ubuntu's is too old) — point
+`SHEN_SQ` at the binary or a wrapper; CI runs it from a Fedora container.
 
 New version: bump `version` in `pubspec.yaml` **and** `AppConfig.appVersion` in `lib/core/config.dart`, and write
 `release_notes/<X.Y>v.txt` (Arabic) + `release_notes/<X.Y>v.en.md` (English, with the download table). The build
@@ -109,7 +111,9 @@ lib/
   `Err` codes; exception messages are never forwarded (`CoreChannel.run`).
 - **Vault**: the master key is unusable without both the master password (Argon2id, params stored per vault) and the
   device key (Keystore). Every encrypted file has an AAD naming the file and its profile — files can't be swapped
-  between profiles. Writes are atomic (tmp + rename). Throttling: 4 free attempts, then 30 s doubling to 15 min.
+  between profiles. Writes are atomic (tmp + rename). Throttling (`Vault.delayFor`): 4 free attempts, then 30 s
+  doubling to 15 min — for every password: the master password (unlock and every re-check share the counter in
+  `vault.json`), a profile's own password (counter in `profiles.bin`) and key passphrases (in-memory `Attempts`).
 - **Profiles**: each profile has its own random data key, wrapped by the master key (and, with an own password, by
   Argon2id of that password inside). A locked profile's data is not in memory.
 - **Dangerous actions need the master password again**: exporting a secret key, saving the revocation certificate,
@@ -123,13 +127,20 @@ lib/
   exceptions (incl. `AssertionError`) are mapped to `BAD_DATA`; `ApiTest.hostileInputDoesNotCrash` must keep passing.
 - **Interop**: v4 keys advertise SEIPDv1 only (like gpg / Kleopatra keys) so messages sent to them stay readable by
   GnuPG; `GpgInteropTest` checks both directions. Backups use RFC 9580 (SEIPDv2 + Argon2) on purpose.
+- **Post-quantum keys** (`KeyAlgo.PQ`, RFC 9980): v4, Ed25519 primary + Ed25519 signing + **one** ML-KEM-768+X25519
+  encryption subkey, built with Bouncy Castle's `OpenPGPKeyGenerator` (PGPainless has no ML-KEM key types) and then
+  edited with PGPainless like any key. Their hash preferences must not start with SHA3 (BC's default) or gpg can't
+  verify their signatures. Encryption picks only ML-KEM subkeys when a certificate has one (`PQ_FIRST`) — never also
+  an X25519 one. The UI says "quantum-resistant" only if every recipient incl. the sender's own key is (`KeyInfo.pq`).
+  ML-DSA / SLH-DSA certificates crash PGPainless 2.0.5: they are refused (`UNSUPPORTED`) and never stored. gpg can't
+  encrypt to these keys (GnuPG uses LibrePGP Kyber); `SqInteropTest` checks them against Sequoia.
 - Android: `FLAG_SECURE`, `allowBackup=false` + data-extraction rules, data under `noBackupFilesDir`, no INTERNET.
 
 ## Pinned dependencies
 
-- Bouncy Castle is pinned to **1.85** in `android/app/build.gradle.kts` (PGPainless 2.0.4 asks for 1.84, which has
-  CVE-2026-8763 / CVE-2026-13506). **1.87 breaks v6 encryption** with PGPainless 2.0.4 — `PgpTest` catches it. Upgrade
-  BC together with PGPainless and run the JVM tests.
+- PGPainless **2.0.5** with Bouncy Castle **1.87** (the version it asks for; 1.87 brings RFC 9980) in
+  `android/app/build.gradle.kts`. Upgrade BC together with PGPainless and run the JVM tests — BC 1.87 with PGPainless
+  2.0.4 broke v6 encryption (`PgpTest` catches that kind of thing). Dependabot ignores BC for this reason.
 
 ## Don't touch / never commit
 

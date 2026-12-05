@@ -100,7 +100,7 @@ flutter build apk --release                          # من غير مفتاح ا
 ## المساهمة
 
 أهلاً بيك! اقرا [CONTRIBUTING.ar.md](CONTRIBUTING.ar.md). الثغرات الأمنية **متتكتبش في issue** — شوف
-[SECURITY.ar.md](SECURITY.ar.md). اللي خلص واللي مش في الخطة في [ROADMAP.md](ROADMAP.md).
+[SECURITY.ar.md](SECURITY.ar.md). اللي خلص واللي جاي قريب واللي مش في الخطة في [ROADMAP.md](ROADMAP.md).
 
 ## الرخصة
 

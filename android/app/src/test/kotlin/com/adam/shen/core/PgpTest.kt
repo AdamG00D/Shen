@@ -166,12 +166,21 @@ class PgpTest {
             val plain = ByteArrayOutputStream()
             pgp.decrypt(ByteArrayInputStream(out.toByteArray()), plain, emptyList(), "pässwörd 123", emptyList())
             assertEquals("backup", String(plain.toByteArray()))
-            // كلمة السر الغلط بتطلّع مفتاح عشوائي — نجرّب كتير عشان الحالات النادرة تظهر
+            // كلمة السر الغلط بتطلّع مفتاح عشوائي — نجرّب كتير عشان الحالات النادرة تظهر.
+            // الحديثة (AEAD) بتكشف الغلط دايماً. القديمة (SEIPDv1) فيها فحص سريع 2 بايت بس، فمرة من كل ~65 ألف
+            // بيعدّي، وساعتها فحص السلامة بيرفض الرسالة (BAD_DATA / INTEGRITY) — المهم إنها عمرها ما تتفك.
+            val allowed = if (modern) setOf(Err.WRONG_PASSWORD) else setOf(Err.WRONG_PASSWORD, Err.BAD_DATA, Err.INTEGRITY)
+            var wrong = 0
             repeat(40) { i ->
-                expectErr(Err.WRONG_PASSWORD) {
+                try {
                     pgp.decrypt(ByteArrayInputStream(out.toByteArray()), ByteArrayOutputStream(), emptyList(), "wrong $i", emptyList())
+                    fail("decrypted with a wrong password")
+                } catch (e: CoreError) {
+                    assertTrue("modern=$modern ${e.code}", e.code in allowed)
+                    if (e.code == Err.WRONG_PASSWORD) wrong++
                 }
             }
+            assertTrue("modern=$modern wrong=$wrong", wrong >= 38)
         }
     }
 

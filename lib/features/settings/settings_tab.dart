@@ -117,6 +117,8 @@ class _SettingsTabState extends State<SettingsTab> {
                     title: l.unlockWithBio,
                     subtitle: l.bioHelp,
                     trailing: Switch(value: Session.instance.bioEnabled, onChanged: _toggleBio),
+                    // الصف كله بيقلب الاختيار، مش المفتاح الصغير بس
+                    onTap: () => _toggleBio(!Session.instance.bioEnabled),
                   ),
                 SettingTile(
                   icon: Icons.timer_rounded,

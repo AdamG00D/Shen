@@ -131,7 +131,7 @@ lib/
   encryption subkey, built with Bouncy Castle's `OpenPGPKeyGenerator` (PGPainless has no ML-KEM key types) and then
   edited with PGPainless like any key. Their hash preferences must not start with SHA3 (BC's default) or gpg can't
   verify their signatures. Encryption picks only ML-KEM subkeys when a certificate has one (`PQ_FIRST`) — never also
-  an X25519 one. The UI says "quantum-resistant" only if every recipient incl. the sender's own key is (`KeyInfo.pq`).
+  an X25519 one — and AES-256 whenever all recipients are PQ (`aes256` negotiator). The UI says "quantum-resistant" only if every recipient incl. the sender's own key is (`KeyInfo.pq`).
   ML-DSA / SLH-DSA certificates crash PGPainless 2.0.5: they are refused (`UNSUPPORTED`) and never stored. gpg can't
   encrypt to these keys (GnuPG uses LibrePGP Kyber); `SqInteropTest` checks them against Sequoia.
 - Android: `FLAG_SECURE`, `allowBackup=false` + data-extraction rules, data under `noBackupFilesDir`, no INTERNET.

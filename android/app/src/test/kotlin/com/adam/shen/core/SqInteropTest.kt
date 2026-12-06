@@ -124,6 +124,8 @@ class SqInteropTest {
         val d = sq("decrypt", "--recipient-file", keyFile.path, "--signer-file", shenCertFile.path, input = ct2.toByteArray())
         assertEquals(d.err, 0, d.code)
         assertTrue(msg.contentEquals(d.out))
+        // مفتاح sq مفيهوش تفضيلات AEAD، بس المستلم مقاوم للكوانتم ← AES-256 (RFC 9980)
+        assertTrue(d.err, d.err.contains("AES-256"))
 
         // توقيع منفصل من sq
         val det = sq("sign", "--signer-file", keyFile.path, "--signature-file", File(tmp.root, "x.sig").path, file("x.txt", msg).path)

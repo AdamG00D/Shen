@@ -254,7 +254,10 @@ class ApiTest {
         a.c("setContactVerified", "profile" to personal, "fp" to carol, "verified" to true)
 
         val file = File(tmp.root, "all.shen")
+        // منتقي الحفظ بيعمل الملف قبل ما نكتب — لو فشل بيتمسح
+        file.writeBytes(ByteArray(0))
         expectErr(Err.INVALID) { a.c("exportBackup", "password" to "short", "out" to file.path) }
+        assertFalse(file.exists())
         val res = a.c("exportBackup", "password" to "backup password", "out" to file.path) as Map<String, Any?>
         assertEquals(2, res["profiles"])
         assertEquals(2, res["keys"])

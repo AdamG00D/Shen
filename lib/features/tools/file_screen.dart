@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/core_api.dart';
+import '../../core/errors.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/system.dart';
@@ -87,16 +88,16 @@ class _FileScreenState extends State<FileScreen> {
 
   Future<void> _encrypt(PickedFile input) async {
     if (!checkRecipients(context, _opts)) return;
+    // كلمة السر الأول وبعدين مكان الحفظ: اختيار المكان بيعمل الملف على طول، فلو اتلغت بعده كان بيفضل ملف فاضي
+    final secrets = await _ask(() async {
+      if (_opts.usePassword) return (password: await newMessagePassword(context), pass: null);
+      return (password: null, pass: await signerPassphrase(context, _opts));
+    });
+    if (secrets == null || !mounted) return;
     final out = await SystemBridge.pickCreate('${input.name}${_armor ? '.asc' : '.pgp'}');
     if (out == null || !mounted) return;
+    final (:password, :pass) = secrets;
     final ok = await busy(context, () async {
-      String? password;
-      String? pass;
-      if (_opts.usePassword) {
-        password = await newMessagePassword(context);
-      } else {
-        pass = await signerPassphrase(context, _opts);
-      }
       await Core.encryptFile(
         profile: _profile,
         input: input.uri,
@@ -155,14 +156,28 @@ class _FileScreenState extends State<FileScreen> {
   Future<void> _sign(PickedFile input) async {
     final k = _key;
     if (k == null) return showToast(context, context.l10n.needOwnKey, error: true);
+    // record عشان null من keyPassphrase معناها "المفتاح ملوش كلمة سر"، مش "اتلغت"
+    final pass = await _ask(() async => (value: await keyPassphrase(context, k)));
+    if (pass == null || !mounted) return;
     final out = await SystemBridge.pickCreate('${input.name}.sig');
     if (out == null || !mounted) return;
     final ok = await busy(context, () async {
-      final pass = await keyPassphrase(context, k);
-      await Core.signFile(_profile, input.uri, out.uri, k.fp, pass);
+      await Core.signFile(_profile, input.uri, out.uri, k.fp, pass.value);
       return true;
     });
     if (ok == true && mounted) setState(() => _doneName = out.name);
+  }
+
+  /// بيسأل على كلمة سر قبل ما نعمل ملف الناتج. null = اتلغت أو حصل خطأ (واتعرض).
+  Future<T?> _ask<T>(Future<T> Function() ask) async {
+    try {
+      return await ask();
+    } on Cancelled {
+      return null;
+    } catch (e) {
+      if (mounted) showToast(context, errorText(context.l10n, e), error: true);
+      return null;
+    }
   }
 
   Future<void> _verify(PickedFile input) async {

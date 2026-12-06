@@ -14,7 +14,15 @@ class Backup(private val api: Api) {
     private val pgp get() = api.pgp
     private val store get() = api.store
 
-    fun export(profileId: String?, password: String, out: String): Map<String, Any?> {
+    /** الملف [out] اتعمل خلاص (منتقي الحفظ بيعمله) — فلو حصل أي خطأ بنمسحه بدل ما يفضل فاضي. */
+    fun export(profileId: String?, password: String, out: String): Map<String, Any?> = try {
+        exportTo(profileId, password, out)
+    } catch (e: Exception) {
+        runCatching { api.deleteStream(out) }
+        throw e
+    }
+
+    private fun exportTo(profileId: String?, password: String, out: String): Map<String, Any?> {
         if (password.length < Vault.MIN_PASSWORD) throw CoreError(Err.INVALID)
         val chosen = if (profileId != null) listOf(store.profile(profileId)) else store.profiles()
         val skipped = chosen.filter { !store.isOpen(it.id) }.map { it.name }

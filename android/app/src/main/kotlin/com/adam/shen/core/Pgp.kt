@@ -6,6 +6,7 @@ import org.bouncycastle.bcpg.SignatureSubpacketTags
 import org.bouncycastle.openpgp.PGPException
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.bouncycastle.openpgp.PGPSignature
+import org.bouncycastle.openpgp.api.EncryptedDataPacketType
 import org.bouncycastle.openpgp.api.MessageEncryptionMechanism
 import org.bouncycastle.openpgp.api.OpenPGPCertificate
 import org.bouncycastle.openpgp.api.OpenPGPKey
@@ -22,6 +23,7 @@ import org.pgpainless.algorithm.EncryptionPurpose
 import org.pgpainless.algorithm.KeyFlag
 import org.pgpainless.algorithm.OpenPGPKeyVersion
 import org.pgpainless.algorithm.StreamEncoding
+import org.pgpainless.algorithm.negotiation.EncryptionMechanismNegotiator
 import org.pgpainless.algorithm.SymmetricKeyAlgorithm
 import org.pgpainless.bouncycastle.extensions.isEncrypted
 import org.pgpainless.bouncycastle.extensions.toOpenPGPCertificate
@@ -381,6 +383,11 @@ class Pgp {
                 throw CoreError(Err.CANNOT_ENCRYPT, detail = fingerprint(r))
             }
         }
+        // كل المستلمين مقاومين للكوانتم: AES-256 دايماً. RFC 9980 بيقول المفاتيح دي بتدعمه ضمنياً حتى لو مش مكتوب
+        // في تفضيلاتها (مفاتيح sq مثلاً بتعلن SEIPDv2 من غير تفضيلات AEAD، فالتفاوض العادي كان بيطلّع AES-128).
+        if (recipients.all { isQuantumResistant(it) }) {
+            enc.encryptionMechanismNegotiator = aes256(enc.encryptionMechanismNegotiator)
+        }
         val opts = if (signer != null) {
             ProducerOptions.signAndEncrypt(enc, signingOptions(signer, signerPass, DocumentSignatureType.BINARY_DOCUMENT, inline = true))
         } else {
@@ -737,6 +744,25 @@ class Pgp {
             384 -> "$prefix P-384"
             521 -> "$prefix P-521"
             else -> "$prefix-$bits"
+        }
+
+        /** نفس اختيار PGPainless (SEIPDv1 أو SEIPDv2) بس بـ AES-256 (و OCB في SEIPDv2). */
+        private fun aes256(base: EncryptionMechanismNegotiator) = object : EncryptionMechanismNegotiator {
+            override fun negotiate(
+                policy: org.pgpainless.policy.Policy,
+                override: MessageEncryptionMechanism?,
+                features: List<Set<Feature>>,
+                aeadAlgorithmPreferences: List<Set<org.pgpainless.algorithm.AEADCipherMode>>,
+                symmetricAlgorithmPreferences: List<Set<SymmetricKeyAlgorithm>>,
+            ): MessageEncryptionMechanism {
+                val m = base.negotiate(policy, override, features, aeadAlgorithmPreferences, symmetricAlgorithmPreferences)
+                val aes256 = SymmetricKeyAlgorithm.AES_256.algorithmId
+                return when (m.mode) {
+                    EncryptedDataPacketType.SEIPDv2 -> MessageEncryptionMechanism.aead(aes256, AEADAlgorithm.OCB.algorithmId)
+                    EncryptedDataPacketType.SEIPDv1 -> MessageEncryptionMechanism.integrityProtected(aes256)
+                    else -> m
+                }
+            }
         }
 
         /** فك في الذاكرة (للنصوص) مع حد أقصى للحجم عشان رسالة مضغوطة متفجّرش الذاكرة. */

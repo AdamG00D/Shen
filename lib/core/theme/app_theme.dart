@@ -195,6 +195,8 @@ class AppTheme {
         focusedBorder: border(p.text, 1.5),
         errorBorder: border(p.danger),
         focusedErrorBorder: border(p.danger, 1.5),
+        // رسالة الخطأ (زي "استنى 30 ثانية") متتقصّش في النوافذ الضيقة
+        errorMaxLines: 3,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

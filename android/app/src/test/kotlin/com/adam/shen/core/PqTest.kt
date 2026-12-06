@@ -136,6 +136,33 @@ class PqTest {
     }
 
     @Test
+    fun pqRecipientsWithoutAeadPreferencesStillGetAes256() {
+        // زي مفاتيح sq: بتعلن SEIPDv2 من غير تفضيلات AEAD (يعني AES-128-OCB بس ضمنياً حسب RFC 9580) —
+        // بس RFC 9980 بيقول المفتاح المقاوم بيدعم AES-256 ضمنياً، فبنشفّر بيه
+        val noAead = object : org.bouncycastle.openpgp.api.SignatureParameters.Callback {
+            override fun apply(parameters: org.bouncycastle.openpgp.api.SignatureParameters) =
+                parameters.setHashedSubpacketsFunction { gen ->
+                    gen.removePacketsOfType(org.bouncycastle.bcpg.SignatureSubpacketTags.PREFERRED_AEAD_ALGORITHMS)
+                    gen.setPreferredSymmetricAlgorithms(false, intArrayOf(9, 7))
+                    gen
+                }
+        }
+        fun sqLike(uid: String) = OpenPGPKeyGenerator(pgp.api.implementation, 4, false, Date())
+            .withPrimaryKey({ it.generateLegacyEd25519KeyPair() }, noAead)
+            .addEncryptionSubkey { it.generateMLKEM768X25519KeyPair() }
+            .addUserId(uid)
+            .build()
+        val a = sqLike("A <a@example.org>")
+        val b = sqLike("B <b@example.org>")
+        val (_, mech) = open(encrypt("x".toByteArray(), listOf(pgp.publicPart(a), pgp.publicPart(b))), a, null)
+        assertEquals(EncryptedDataPacketType.SEIPDv2, mech.mode)
+        assertEquals(9, mech.symmetricKeyAlgorithm)
+        // لو فيه مستلم عادي، التفاوض العادي هو اللي بيقرر (الرسالة مش مقاومة أصلاً والواجهة بتنبّه)
+        val (text, _) = open(encrypt("y".toByteArray(), listOf(pgp.publicPart(a), pgp.publicPart(classic()))), a, null)
+        assertEquals("y", text)
+    }
+
+    @Test
     fun v6HybridContactWorks() {
         // v6 (RFC 9580) + ML-KEM-768+X25519 — زي مفاتيح sq الحديثة اللي توقيعها لسه Ed25519
         val v6 = OpenPGPKeyGenerator(pgp.api.implementation, true, Date())

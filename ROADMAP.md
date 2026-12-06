@@ -31,6 +31,8 @@ encryption / decryption / signing / verification, encrypted backups, Arabic + En
 - **Kleopatra / GnuPG**: ordinary keys keep working with them in both directions, and they verify the signatures of
   quantum-resistant keys. GnuPG uses its own quantum-resistant format (LibrePGP Kyber), not RFC 9980, so
   quantum-resistant messages between Shen and Kleopatra will come only when the two formats meet in the libraries.
+  GnuPG 2.5.23 added an experimental RFC 9980 mode (`--allow-9980`), but as of 2.5.24 it doesn't work with Shen or
+  Sequoia: it can't import ML-KEM secret keys, and what it writes in that mode doesn't follow RFC 9580.
 
 ## Not planned
 
@@ -73,7 +75,9 @@ Ideas and votes are welcome in the issues.
   ML-DSA مبتتستوردش.
 - **كيلوباترا و GnuPG**: المفاتيح العادية فاضلة شغالة معاهم في الاتجاهين، وبيتحققوا من توقيعات المفاتيح المقاومة.
   GnuPG بيستخدم صيغة لوحده للكوانتم (LibrePGP Kyber) مش RFC 9980، فالرسايل المقاومة للكوانتم بين شِن وكيلوباترا
-  هتيجي لما الصيغتين يتقابلوا في المكتبات.
+  هتيجي لما الصيغتين يتقابلوا في المكتبات. GnuPG 2.5.23 زوّد وضع تجريبي لـ RFC 9980 (`--allow-9980`)، بس لحد
+  2.5.24 مش شغال مع شِن ولا مع Sequoia: مبيعرفش يستورد مفاتيح ML-KEM السرية، واللي بيكتبه في الوضع ده مش ماشي
+  على RFC 9580.
 
 ## مش في الخطة
 

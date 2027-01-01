@@ -112,5 +112,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     // org.json جوه أندرويد بس — للتيستات على الـ JVM
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 }
